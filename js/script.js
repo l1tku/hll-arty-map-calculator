@@ -2,8 +2,8 @@
 // 1. DATA & CONFIGURATION
 // ==========================================
 
-const APP_VERSION = "v1.4.6";
-const GAME_VERSION = "Update 21";
+const APP_VERSION = "v1.4.7";
+const GAME_VERSION = "Update 22";
 
 const versionMap = {
   appVersion: APP_VERSION,

@@ -1,5 +1,5 @@
 # HLL Artillery Map Calculator
-**v1.4.6 — Updated for Hell Let Loose Update 21**
+**v1.4.7 — Updated for Hell Let Loose Update 22**
 
 An interactive tactical map and high-precision artillery calculator for Hell Let Loose with 1:1 scale tactical maps, manual calculator, visual trajectory aids, and a mobile-optimized targeting UI.
 
@@ -63,6 +63,7 @@ No installation required. Open [HLL Artillery Calculator](https://l1tku.github.i
 * Juno Beach
 * Kharkov
 * Kursk
+* Lake Balaton
 * Mortain
 * Omaha Beach
 * Purple Heart Lane

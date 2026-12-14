@@ -1612,8 +1612,54 @@ UTA: {
     },
     widthMeters: 2000,
     heightMeters: 2000,
-    guns: [],
-    strongpoints: [],
-    released: false
+    gunRotations: { "us": 180, "ger": 0 },
+    gunSort: "x",
+    guns: ["HQ Gun 1 (West)", "HQ Gun 2 (West)", "HQ Gun 3 (West)", "HQ Gun 4 (Mid)", "HQ Gun 5 (Mid)", "HQ Gun 6 (Mid)", "HQ Gun 7 (East)", "HQ Gun 8 (East)", "HQ Gun 9 (East)"],
+    strongpoints: [
+
+      // --- ALLIES GUNS ---
+      { label: "", id: "SOV_A1", gameX: 35350.0, gameY: -99275.0, radius: 500, team: "us", type: "point", rotation: 180 },
+      { label: "", id: "SOV_A2", gameX: 36101.0, gameY: -99275.0, radius: 500, team: "us", type: "point", rotation: 180 },
+      { label: "", id: "SOV_A3", gameX: 37000.0, gameY: -99275.0, radius: 500, team: "us", type: "point", rotation: 180 },
+      { label: "", id: "SOV_A4", gameX: 3845.0, gameY: -99360.0, radius: 500, team: "us", type: "point", rotation: 180 },
+      { label: "", id: "SOV_A5", gameX: 5805.0, gameY: -99440.0, radius: 500, team: "us", type: "point", rotation: 180 },
+      { label: "", id: "SOV_A6", gameX: -41350.0, gameY: -99565.094, radius: 500, team: "us", type: "point", rotation: 180 },
+      { label: "", id: "SOV_A7", gameX: -42250.0, gameY: -99616.047, radius: 500, team: "us", type: "point", rotation: 180 },
+      { label: "", id: "SOV_A8", gameX: -43000.0, gameY: -99616.047, radius: 500, team: "us", type: "point", rotation: 180 },
+      { label: "", id: "SOV_A9", gameX: 4815.0, gameY: -99690.0, radius: 500, team: "us", type: "point", rotation: 180 },
+
+      // --- AXIS GUNS ---
+      { label: "", id: "GER_A1", gameX: -587.574, gameY: 99284.797, radius: 500, team: "ger", type: "point", rotation: -2.8125 },
+      { label: "", id: "GER_A2", gameX: -1356.558, gameY: 99061.773, radius: 500, team: "ger", type: "point", rotation: -2.8125 },
+      { label: "", id: "GER_A3", gameX: -2426.291, gameY: 98880.281, radius: 500, team: "ger", type: "point", rotation: 0 },
+      { label: "", id: "GER_A4", gameX: 41525.0, gameY: 97600.0, radius: 500, team: "ger", type: "point", rotation: -11.250031 },
+      { label: "", id: "GER_A5", gameX: 39625.0, gameY: 97519.0, radius: 500, team: "ger", type: "point", rotation: 0 },
+      { label: "", id: "GER_A6", gameX: 40525.0, gameY: 97482.0, radius: 500, team: "ger", type: "point", rotation: 0 },
+      { label: "", id: "GER_A7", gameX: -43619.0, gameY: 96335.0, radius: 500, team: "ger", type: "point", rotation: 0 },
+      { label: "", id: "GER_A8", gameX: -43089.0, gameY: 96285.0, radius: 500, team: "ger", type: "point", rotation: 0 },
+      { label: "", id: "GER_A9", gameX: -44173.0, gameY: 96121.0, radius: 500, team: "ger", type: "point", rotation: 0 },
+
+      // --- ALLIES SECTORS ---
+      { label: "GUMIRADLI STRAND", id: "B10", gameX: -27450.0, gameY: -34000.0, radius: 5000.0, team: "us", type: "strongpoint" },
+      { label: "FORTIFIED TREE LINE", id: "B11", gameX: 2000.0, gameY: -35000.0, radius: 7000.0, team: "us", type: "strongpoint" },
+      { label: "ARANY TANYA", id: "B12", gameX: 40000.0, gameY: -37000.0, radius: 6000.0, team: "us", type: "strongpoint" },
+      { label: "BALATON DOCKS", id: "B13", gameX: -37650.0, gameY: -68500.0, radius: 7000.0, team: "us", type: "strongpoint" },
+      { label: "BALATONALIGA", id: "B14", gameX: -1500.0, gameY: -71000.0, radius: 7000.0, team: "us", type: "strongpoint" },
+      { label: "3RD UKRAINIAN FRONT HEADQUARTERS", id: "B15", gameX: 42000.0, gameY: -69500.0, radius: 8000.0, team: "us", type: "strongpoint" },
+
+      // --- NEUTRAL SECTORS ---
+      { label: "LAKE BALATON", id: "B7", gameX: -32250.0, gameY: 2000.0, radius: 6000.0, team: "neu", type: "strongpoint" },
+      { label: "THE INGRESS", id: "B8", gameX: 0.0, gameY: 2000.0, radius: 8000.0, team: "neu", type: "strongpoint" },
+      { label: "ANTI TANK ZONE", id: "B9", gameX: 42000.0, gameY: 2000.0, radius: 7000.0, team: "neu", type: "strongpoint" },
+
+      // --- AXIS SECTORS ---
+      { label: "COMMAND POST", id: "B1", gameX: -40500.0, gameY: 69500.0, radius: 7000.0, team: "ger", type: "strongpoint" },
+      { label: "BALATONAKARATTYA", id: "B2", gameX: 1000.0, gameY: 70000.0, radius: 8000.0, team: "ger", type: "strongpoint" },
+      { label: "STAGING GROUND", id: "B3", gameX: 42500.0, gameY: 70500.0, radius: 6000.0, team: "ger", type: "strongpoint" },
+      { label: "LAKESIDE HOMESTEAD", id: "B4", gameX: -32520.0, gameY: 41000.0, radius: 8000.0, team: "ger", type: "strongpoint" },
+      { label: "EMBEDDED TANKS", id: "B5", gameX: 500.0, gameY: 41000.0, radius: 6000.0, team: "ger", type: "strongpoint" },
+      { label: "SARVIZ CANAL CROSSING", id: "B6", gameX: 43500.0, gameY: 41500.0, radius: 8000.0, team: "ger", type: "strongpoint" }
+    ],
+    released: true
   },
 };
