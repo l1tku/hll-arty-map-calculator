@@ -1,4 +1,4 @@
-const SW_VERSION = "1.4.7-5";
+const SW_VERSION = "1.4.7-6";
 const CACHE_NAME = `hll-arty-cache-v${SW_VERSION}`;
 
 const ASSETS_TO_CACHE = [
@@ -142,8 +142,13 @@ self.addEventListener("fetch", (e) => {
   const requestUrl = new URL(e.request.url);
   if (requestUrl.origin !== self.location.origin) return;
 
+  const bypassHttpCache =
+    e.request.mode === "navigate" ||
+    e.request.destination === "script" ||
+    e.request.destination === "style";
+
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, bypassHttpCache ? { cache: "no-store" } : undefined)
       .then(async (response) => {
         await putInCache(e.request, response);
         return response;
