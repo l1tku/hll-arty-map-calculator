@@ -21,6 +21,9 @@ The app updates automatically — **refresh the page twice** and it will update.
 - Updated game version compatibility to Hell Let Loose Update 22.
 - Game version link now points to the Update 22 changelog.
 
+### Fixed
+- Map no longer flashes during loading.
+
 ## [1.4.6] - 2026-11-13
 
 ### Added

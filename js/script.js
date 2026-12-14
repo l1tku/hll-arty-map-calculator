@@ -2500,6 +2500,8 @@ function switchMap(mapKey) {
 
   showLoading();
 
+  document.body.classList.remove("app-ready");
+
   if (mapStage) {
     mapStage.style.opacity = "0";
   }
@@ -2530,30 +2532,40 @@ function switchMap(mapKey) {
     // =====================================
 
     imgElement.src = imageUrl;
-    
-    buildGrid();
-    initMap();
 
-    const label = document.getElementById("gunLabel");
-    if (label) {
-      label.innerText = "Select GUN";
-      label.style.color = "#ffc107";
+    const revealMap = () => {
+      buildGrid();
+      initMap();
+
+      const label = document.getElementById("gunLabel");
+      if (label) {
+        label.innerText = "Select GUN";
+        label.style.color = "#ffc107";
+      }
+
+      updateGunUI(config);
+      updateGunDropdownUI();
+
+      renderMarkers();
+      renderTargeting();
+      render();
+
+      document.body.classList.add("app-ready");
+
+      if (mapStage) {
+        mapStage.style.opacity = "1";
+      }
+
+      setTimeout(() => {
+        hideLoading();
+      }, 100);
+    };
+
+    if (imgElement.complete && imgElement.naturalWidth > 0) {
+      revealMap();
+    } else {
+      imgElement.onload = revealMap;
     }
-
-    updateGunUI(config);
-    updateGunDropdownUI();
-
-    renderMarkers();
-    renderTargeting();
-    render();
-
-    if (mapStage) {
-      mapStage.style.opacity = "1";
-    }
-
-    setTimeout(() => {
-      hideLoading();
-    }, 100);
   }
 
   tempImg.onload = function() {
@@ -5557,6 +5569,7 @@ const onInitLoadWithRetry = function () {
 
   initMap();
   render();
+  document.body.classList.add("app-ready");
   hideLoading();
 };
 
