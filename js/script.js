@@ -2377,6 +2377,13 @@ function renderMapGrid(filter = "") {
       card.appendChild(status);
     }
 
+    if (mapData.isNew) {
+      const badge = document.createElement("div");
+      badge.className = "map-card-new";
+      badge.textContent = "NEW";
+      card.appendChild(badge);
+    }
+
     const label = document.createElement("div");
     label.className = "map-card-name";
     label.innerText = mapData.name;

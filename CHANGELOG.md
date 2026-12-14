@@ -15,6 +15,7 @@ The app updates automatically — **refresh the page twice** and it will update.
 - All 15 strongpoints for Lake Balaton.
 - 9 HQ guns per team for Lake Balaton.
 - Lake Balaton overview map and thumbnail.
+- NEW badge on the Lake Balaton map card.
 
 ### Changed
 - Updated game version compatibility to Hell Let Loose Update 22.
