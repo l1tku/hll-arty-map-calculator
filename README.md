@@ -50,9 +50,10 @@ No installation required. Open [HLL Artillery Map Calculator](https://l1tku.gith
 - View recent calculations in the history log below the keypad.
 
 ## Technical Details
-- **Dynamic Caching**: Downloads and caches maps on demand to keep storage minimal while providing instant reloads.
-- **Performance**: Runs smoothly across devices with optimized rendering and lightweight touch controls.
-- **PWA Support**: Installable on mobile devices with full offline capability once maps are loaded.
+- **Caching:** Service worker pre-caches the app shell, fonts, icons and map images on first load, serves network-first with cache fallback, and removes old caches on update.
+- **Rendering:** Map, markers and overlays use CSS transforms and SVG, with pooled ruler labels and cached DOM elements.
+- **State:** Selected map, faction, gun, target and toggles are stored in localStorage.
+- **PWA Support:** Installable standalone app via manifest.json and service worker, with offline use once assets are cached.
 
 ## Supported Maps
 * Carentan
@@ -82,9 +83,6 @@ No installation required. Open [HLL Artillery Map Calculator](https://l1tku.gith
 - Firefox 75+
 - Safari 13+
 - Edge 80+
-
-## Contributing
-Feel free to submit issues and enhancement requests.
 
 ## Disclaimer & Copyright
 This project is a community-made tool and is **not** affiliated with, endorsed by, or sponsored by Team17, Cover 6 Studios, or Black Matter.  
