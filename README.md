@@ -14,8 +14,8 @@ Hell Let Loose artillery calculator on true-scale tactical maps. Pick your facti
 ## Extras
 <p><img src="images/readme/match-setup.svg" alt="" width="20" height="20"> <strong>Match setup:</strong> Filter the map to your 5 active strongpoints and hide the rest to match your Warfare layout.</p>
 <p><img src="images/readme/ballistic-ruler.svg" alt="" width="20" height="20"> <strong>Ballistic ruler:</strong> Shows the required MIL at 50m intervals along the trajectory line.</p>
-<p><img src="images/readme/live-tracking.svg" alt="" width="20" height="20"> <strong>Live tracking:</strong> Live HUD with distance, MILs, grid and bearing under the cursor or at screen center on mobile.</p>
-<p><img src="images/readme/calculator.svg" alt="" width="20" height="20"> <strong>Manual Calculator:</strong> Manual distance-to-MIL keypad with calculation history.</p>
+<p><img src="images/readme/live-tracking.svg" alt="" width="20" height="20"> <strong>Live tracking:</strong> Live HUD with distance, MILs and bearing under the cursor or at screen center on mobile.</p>
+<p><img src="images/readme/calculator.svg" alt="" width="20" height="20"> <strong>Manual Calculator:</strong> Manual calculator with optional calculation history.</p>
 <p><img src="images/readme/trajectory-slider.svg" alt="" width="20" height="20"> <strong>Trajectory slider:</strong> Target distance adjustment along the trajectory.</p>
 
 ## Installation & Local Usage
