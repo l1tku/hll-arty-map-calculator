@@ -6,7 +6,7 @@ An interactive tactical map and high-precision artillery calculator for Hell Let
 ## Features
 - **Interactive Maps**: High-resolution maps with pan/zoom, grid labels, and accurate meter scale
 - **Map Selector**: Visual grid with search bar for quick navigation
-- **Historical Context**: In-depth real-world battle histories, tactical breakdowns, and archival WWII photos accessible via the book icon on map cards
+- **Historical Context**: In-depth real-world battle histories, tactical breakdowns, and archival WWII photos accessible via the info icon on map cards
 - **Multi-Faction**: US, Germany, Canada, Soviet Union, and Great Britain with accurate ballistics
 - **Visual Targeting**: Trajectory line, distance ruler, adjustment slider, and dispersion rings
 - **Live HUD**: Real-time distance, MILs, grid, and bearing under cursor (desktop) or screen center (mobile)
