@@ -12,11 +12,11 @@ Hell Let Loose artillery calculator on true-scale tactical maps. Pick your facti
 - **Mobile:** Touch controls, haptic feedback and zoom.
 
 ## Extras
-- <img src="images/readme/match-setup.svg" alt="" width="20" height="20"> **Match setup:** Filter the map to your 5 active strongpoints and hide the rest to match your Warfare layout.
-- <img src="images/readme/ballistic-ruler.svg" alt="" width="20" height="20"> **Ballistic ruler:** Shows the required MIL at 50m intervals along the trajectory line.
-- <img src="images/readme/live-tracking.svg" alt="" width="20" height="20"> **Live tracking:** Live HUD with distance, MILs, grid and bearing under the cursor or at screen center on mobile.
-- <img src="images/readme/calculator.svg" alt="" width="20" height="20"> **Manual Calculator:** Manual distance-to-MIL keypad with calculation history.
-- <img src="images/readme/trajectory-slider.svg" alt="" width="20" height="20"> **Trajectory slider:** Target distance adjustment along the trajectory.
+<p><img src="images/readme/match-setup.svg" alt="" width="20" height="20"> <strong>Match setup:</strong> Filter the map to your 5 active strongpoints and hide the rest to match your Warfare layout.</p>
+<p><img src="images/readme/ballistic-ruler.svg" alt="" width="20" height="20"> <strong>Ballistic ruler:</strong> Shows the required MIL at 50m intervals along the trajectory line.</p>
+<p><img src="images/readme/live-tracking.svg" alt="" width="20" height="20"> <strong>Live tracking:</strong> Live HUD with distance, MILs, grid and bearing under the cursor or at screen center on mobile.</p>
+<p><img src="images/readme/calculator.svg" alt="" width="20" height="20"> <strong>Manual Calculator:</strong> Manual distance-to-MIL keypad with calculation history.</p>
+<p><img src="images/readme/trajectory-slider.svg" alt="" width="20" height="20"> <strong>Trajectory slider:</strong> Target distance adjustment along the trajectory.</p>
 
 ## Installation & Local Usage
 ### Option 1: Live Web Access (Recommended)
