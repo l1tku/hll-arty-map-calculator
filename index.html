@@ -65,7 +65,7 @@
         }
         </script>
 
-        <link rel="manifest" href="manifest.json?v=1.4.7-10" />
+        <link rel="manifest" href="manifest.json?v=1.4.7-11" />
 
         <meta name="theme-color" content="#ffc107" />
 
@@ -87,13 +87,13 @@
             content="HLL Arty Map Calculator"
         />
 
-        <link rel="icon" type="image/webp" href="images/favicon.webp?v=1.4.7-10" />
-        <link rel="icon" type="image/png" href="images/favicon.png?v=1.4.7-10" />
-        <link rel="icon" type="image/png" sizes="192x192" href="images/icon-192.png?v=1.4.7-10" />
-        <link rel="icon" type="image/png" sizes="512x512" href="images/icon-512.png?v=1.4.7-10" />
-        <link rel="apple-touch-icon" href="images/icon-180.png?v=1.4.7-10" />
+        <link rel="icon" type="image/webp" href="images/favicon.webp?v=1.4.7-11" />
+        <link rel="icon" type="image/png" href="images/favicon.png?v=1.4.7-11" />
+        <link rel="icon" type="image/png" sizes="192x192" href="images/icon-192.png?v=1.4.7-11" />
+        <link rel="icon" type="image/png" sizes="512x512" href="images/icon-512.png?v=1.4.7-11" />
+        <link rel="apple-touch-icon" href="images/icon-180.png?v=1.4.7-11" />
 
-        <link rel="stylesheet" href="css/style.css?v=1.4.7-10" />
+        <link rel="stylesheet" href="css/style.css?v=1.4.7-11" />
 
         <script>
             const isStandaloneWindow =
@@ -110,13 +110,14 @@
 
         <script>
             if ("serviceWorker" in navigator) {
-                const SERVICE_WORKER_VERSION = "1.4.7-10";
+                const SERVICE_WORKER_VERSION = "1.4.7-11";
                 const isLocalhost =
                     location.hostname === "localhost" ||
                     location.hostname === "127.0.0.1" ||
                     location.hostname.startsWith("192.168.");
+                const isFileProtocol = location.protocol === "file:";
 
-                if (window.isSecureContext && !isLocalhost) {
+                if (window.isSecureContext && !isLocalhost && !isFileProtocol) {
                     const hadController = !!navigator.serviceWorker.controller;
                     let reloading = false;
 
@@ -174,6 +175,10 @@
                         }
                         console.log(
                             "Service Worker disabled for local development",
+                        );
+                    } else if (isFileProtocol) {
+                        console.log(
+                            "Service Worker skipped for local file usage",
                         );
                     } else {
                         console.log(
@@ -1239,10 +1244,10 @@
             </div>
         </div>
 
-        <script src="js/maps.js?v=1.4.7-10"></script>
+        <script src="js/maps.js?v=1.4.7-11"></script>
 
-        <script src="js/ballistics.js?v=1.4.7-10"></script>
+        <script src="js/ballistics.js?v=1.4.7-11"></script>
 
-        <script src="js/script.js?v=1.4.7-10"></script>
+        <script src="js/script.js?v=1.4.7-11"></script>
     </body>
 </html>

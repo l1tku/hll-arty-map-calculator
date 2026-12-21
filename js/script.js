@@ -5536,7 +5536,14 @@ updateGunUI(MAP_DATABASE[activeMapKey]);
 initArtyControls();
 syncToggleUI();
 
-if (localStorage.getItem("hllArtyCalculatorState") === null) {
+let hasSavedState = false;
+try {
+  hasSavedState = localStorage.getItem("hllArtyCalculatorState") !== null;
+} catch (error) {
+  hasSavedState = false;
+}
+
+if (!hasSavedState) {
   openMapSelector();
 }
 

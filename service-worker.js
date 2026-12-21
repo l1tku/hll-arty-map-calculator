@@ -1,4 +1,4 @@
-const SW_VERSION = "1.4.7-10";
+const SW_VERSION = "1.4.7-11";
 const CACHE_NAME = `hll-arty-cache-v${SW_VERSION}`;
 
 const ASSETS_TO_CACHE = [
@@ -36,6 +36,7 @@ const ASSETS_TO_CACHE = [
   "./images/maps/map_juno_beach.webp",
   "./images/maps/map_kharkov.webp",
   "./images/maps/map_kursk.webp",
+  "./images/maps/map_lake_balaton.webp",
   "./images/maps/map_mortain.webp",
   "./images/maps/map_omaha.webp",
   "./images/maps/map_purpleheartlane.webp",
