@@ -5,7 +5,7 @@ Hell Let Loose artillery calculator on true-scale tactical maps. Pick your facti
 
 ## Features
 - **Maps:** High-res true-scale maps with pan/zoom, grid labels identical to the in-game map, meter scale and searchable map selector.
-- **Factions:** US, Germany, Canada, Soviet Union and Great Britain with accurate ballistics.
+- **Factions:** US, Germany, Canada, Soviet Union and Allies with accurate ballistics.
 - **Artillery positions:** HQ gun positions (dropdown or map icons), plus up to 3 custom guns per team with move/delete support.
 - **Targeting:** Elevation MIL, distance, bearing, impact time, trajectory line and dispersion rings for a selected target.
 - **Map history:** Historical rundown and real WWII photos on each map card.
