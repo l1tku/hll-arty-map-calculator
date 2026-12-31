@@ -1,4 +1,4 @@
-const SW_VERSION = "1.4.7-11";
+const SW_VERSION = "1.5.0-93";
 const CACHE_NAME = `hll-arty-cache-v${SW_VERSION}`;
 
 const ASSETS_TO_CACHE = [

@@ -8,6 +8,33 @@ The app updates automatically — **refresh the page twice** and it will update.
 - **iPhone / iPad:** Settings → Safari → Clear History and Website Data, then reopen
 - **Android Chrome:** Menu → Settings → Privacy → Clear browsing data
 
+## [1.5.0] - 2026-12-31
+
+### Added
+- Help modal.
+- Target panel hide/reopen.
+- Live HUD bearing and subgrid.
+- Mobile toolbar hide/show.
+- Calculator keyboard support and saved state.
+
+### Changed
+- New desktop and mobile UI.
+- Better trajectory, dispersion and target visuals.
+- Target callout shows MIL, bearing and distance.
+- Distance adjusted with drag/wheel on desktop and drag on mobile.
+- Updated Live HUD and mobile controls.
+- Updated ballistic ruler.
+- Mobile zoom slider, layout and haptics.
+- Manual calculator standalone view.
+- In-game 1x map scale on desktop.
+
+### Removed
+- Trajectory slider button.
+
+### Fixed
+- Distance rounding matches in-game marker tooltip.
+- Distance measured from gunner seat viewpoint.
+
 ## [1.4.7] - 2026-12-14
 
 ### Added

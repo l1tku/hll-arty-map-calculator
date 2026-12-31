@@ -65,7 +65,7 @@
         }
         </script>
 
-        <link rel="manifest" href="manifest.json?v=1.4.7-11" />
+        <link rel="manifest" href="manifest.json?v=1.5.0-93" />
 
         <meta name="theme-color" content="#ffc107" />
 
@@ -87,13 +87,13 @@
             content="HLL Arty Map Calculator"
         />
 
-        <link rel="icon" type="image/webp" href="images/favicon.webp?v=1.4.7-11" />
-        <link rel="icon" type="image/png" href="images/favicon.png?v=1.4.7-11" />
-        <link rel="icon" type="image/png" sizes="192x192" href="images/icon-192.png?v=1.4.7-11" />
-        <link rel="icon" type="image/png" sizes="512x512" href="images/icon-512.png?v=1.4.7-11" />
-        <link rel="apple-touch-icon" href="images/icon-180.png?v=1.4.7-11" />
+        <link rel="icon" type="image/webp" href="images/favicon.webp?v=1.5.0-93" />
+        <link rel="icon" type="image/png" href="images/favicon.png?v=1.5.0-93" />
+        <link rel="icon" type="image/png" sizes="192x192" href="images/icon-192.png?v=1.5.0-93" />
+        <link rel="icon" type="image/png" sizes="512x512" href="images/icon-512.png?v=1.5.0-93" />
+        <link rel="apple-touch-icon" href="images/icon-180.png?v=1.5.0-93" />
 
-        <link rel="stylesheet" href="css/style.css?v=1.4.7-11" />
+        <link rel="stylesheet" href="css/style.css?v=1.5.0-93" />
 
         <script>
             const isStandaloneWindow =
@@ -110,7 +110,7 @@
 
         <script>
             if ("serviceWorker" in navigator) {
-                const SERVICE_WORKER_VERSION = "1.4.7-11";
+                const SERVICE_WORKER_VERSION = "1.5.0-93";
                 const isLocalhost =
                     location.hostname === "localhost" ||
                     location.hostname === "127.0.0.1" ||
@@ -397,14 +397,6 @@
         </div>
 
         <button
-            id="mobileFireBtn"
-            class="mobile-fire-btn hidden"
-            aria-label="Fire Artillery"
-        >
-            <span>FIRE</span>
-        </button>
-
-        <button
             id="mobilePlaceBtn"
             class="mobile-place-btn hidden"
             aria-label="Place Custom Artillery"
@@ -415,33 +407,6 @@
         <div class="fire-guide-arrow placement-arrow left">↓</div>
 
         <div class="fire-guide-arrow placement-arrow right">↓</div>
-
-        <div id="trajSliderContainer" class="traj-slider-container hidden">
-            <div class="traj-controls-wrapper">
-                <div class="traj-step-group">
-                    <button class="traj-step-btn" data-step="-25">-25</button>
-
-                    <button class="traj-step-btn" data-step="-10">-10</button>
-                </div>
-
-                <div class="traj-slider-inner">
-                    <input
-                        type="range"
-                        id="trajectoryRange"
-                        min="100"
-                        max="1600"
-                        step="1"
-                        value="800"
-                    />
-                </div>
-
-                <div class="traj-step-group">
-                    <button class="traj-step-btn" data-step="10">+10</button>
-
-                    <button class="traj-step-btn" data-step="25">+25</button>
-                </div>
-            </div>
-        </div>
 
         <div id="targetDataPanel" class="target-data-panel hidden">
             <div class="panel-watermark">
@@ -782,6 +747,7 @@
                     </svg>
                 </span>
 
+
                 <span
                     id="rulerToggleBtn"
                     data-tooltip="BALLISTIC RULER"
@@ -807,6 +773,7 @@
                         <path d="M6 8V11M10 8V13M14 8V11M18 8V13" />
                     </svg>
                 </span>
+
 
                 <span
                     id="hudToggleBtn"
@@ -863,49 +830,71 @@
                 </span>
 
                 <span
-                    id="trajToggleBtn"
-                    data-tooltip="TRAJECTORY SLIDER"
+                    id="helpBtn"
+                    data-tooltip="HELP"
                     role="button"
                     tabindex="0"
+                    aria-label="Show Help and Keybinds"
                 >
                     <svg
-                        class="icon"
+                        width="20"
+                        height="20"
                         viewBox="0 0 24 24"
                         fill="none"
                         stroke="currentColor"
-                        stroke-width="2.2"
+                        stroke-width="2.5"
                         stroke-linecap="round"
                         stroke-linejoin="round"
+                        aria-hidden="true"
                     >
-                        <path d="M2 12h20M7 8l-5 4 5 4M17 8l5 4-5 4M12 9v6" />
+                        <circle cx="12" cy="12" r="10" />
 
-                        <circle
-                            cx="12"
-                            cy="12"
-                            r="2"
-                            fill="currentColor"
-                            stroke="none"
-                        />
+                        <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+
+                        <line x1="12" y1="17" x2="12.01" y2="17" />
                     </svg>
                 </span>
+
+                <span
+                    id="toolbarToggleBtn"
+                    data-tooltip="HIDE TOOLS"
+                    role="button"
+                    tabindex="0"
+                    aria-label="Hide map toolbar"
+                >
+                    <svg
+                        width="20"
+                        height="20"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2.5"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                    >
+                        <path d="M9 6l6 6-6 6" />
+                    </svg>
+                </span>
+
             </div>
         </div>
 
         <div id="liveCursorHud" class="live-hud hidden">
-            <div class="hud-row">
-                <span class="hud-label">DIST</span>
-
-                <span class="hud-value" id="hudDist">---</span>
-            </div>
-
-            <div class="hud-row">
-                <span class="hud-label text-yellow">ELEV</span>
-
+            <div class="hud-row hud-mil-row">
                 <span class="hud-value text-yellow" id="hudMil">---</span>
             </div>
 
             <div class="hud-row">
-                <span class="hud-label">GRID</span>
+                <span class="hud-value" id="hudDist">---</span>
+            </div>
+
+            <div class="hud-row">
+                <span class="hud-value" id="hudBearing">---</span>
+            </div>
+
+            <div class="hud-row">
+                <div id="hudSubgrid" class="hud-subgrid hidden"></div>
 
                 <span class="hud-value" id="hudGrid">---</span>
             </div>
@@ -1222,6 +1211,119 @@
             </div>
         </div>
 
+        <div id="helpModal" class="modal-overlay">
+            <div class="modal-content changelog-modal help-modal">
+                <div class="modal-brand-header">
+                    <div class="main-title">HELP</div>
+
+                    <button
+                        class="close-btn"
+                        id="closeHelpBtn"
+                        aria-label="Close Help"
+                    >
+                        ×
+                    </button>
+                </div>
+
+                <div class="help-content">
+                    <div class="help-block">
+                        <div class="help-section-title">QUICK START</div>
+
+                        <ol class="help-steps">
+                            <li>Pick your faction and gun. You can also add a custom gun with <strong>+ ADD CUSTOM GUN</strong> in the gun menu.</li>
+                            <li>Click a target on the map. You can also <strong>Alt + drag</strong> the marker along the trajectory (drag directly on mobile).</li>
+                            <li>Read the <strong>MIL</strong> number and set it on your gun in game.</li>
+                        </ol>
+                    </div>
+
+                    <div class="help-block">
+                        <div class="help-section-title">IMPACT ZONES</div>
+
+                        <div class="help-keybind-list">
+                            <div class="help-keybind-row help-legend-row">
+                                <span class="help-legend-left">
+                                    <span class="help-legend-swatch"><span class="help-circle help-circle-dispersion"></span></span>
+                                    <span class="help-keybind-keys">Dispersion circle 30 m</span>
+                                </span>
+                                <span class="help-keybind-desc help-zone-desc">
+                                    <span>Where the gun's shells spread.</span>
+                                    <span class="help-source">Source: WPN_*Howitzer.MinMaxDispersion</span>
+                                </span>
+                            </div>
+
+                            <div class="help-keybind-row help-legend-row">
+                                <span class="help-legend-left">
+                                    <span class="help-legend-swatch"><span class="help-circle help-circle-lethal"></span></span>
+                                    <span class="help-keybind-keys">Lethal circle 20 m</span>
+                                </span>
+                                <span class="help-keybind-desc help-zone-desc">
+                                    <span>Area where the shell kills lethally.</span>
+                                    <span class="help-source">Source: HLLApplyExplosionDamageWithFalloff</span>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="help-block">
+                        <div class="help-section-title">MAP TOOLS</div>
+
+                        <div class="help-keybind-list">
+                            <div class="help-keybind-row">
+                                <span class="help-keybind-keys"><svg class="help-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg> Match Setup</span>
+                                <span class="help-keybind-desc">Filter the map to your 5 active strongpoints and hide the rest</span>
+                            </div>
+
+                            <div class="help-keybind-row">
+                                <span class="help-keybind-keys"><svg class="help-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10V14C22 15.1046 21.1046 16 20 16H4C2.89543 16 2 15.1046 2 14V10C2 8.89543 2.89543 8 4 8H20C21.1046 8 22 8.89543 22 10Z"></path><path d="M6 8V11M10 8V13M14 8V11M18 8V13"></path></svg> Ballistic Ruler</span>
+                                <span class="help-keybind-desc">Show MIL marks along the trajectory</span>
+                            </div>
+
+                            <div class="help-keybind-row">
+                                <span class="help-keybind-keys"><svg class="help-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg> Live Tracking</span>
+                                <span class="help-keybind-desc">Show live MIL, distance, bearing and grid</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="help-block">
+                        <div class="help-section-title">KEYBINDS</div>
+
+                        <div class="help-keybind-header">
+                            <span>Input</span>
+                            <span>Action</span>
+                        </div>
+
+                        <div class="help-keybind-list">
+                            <div class="help-keybind-row">
+                                <span class="help-keybind-keys"><kbd>Alt</kbd> + <svg class="help-mouse-icon" viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="2" width="12" height="20" rx="6"></rect><path d="M9 2v7M3 9h12"></path><path d="M3 8.5C3 5.5 5 2.5 9 2.5V9H3Z" fill="#ffc107" stroke="none"></path><path d="M19 12h10M19 12l3-3M19 12l3 3M29 12l-3-3M29 12l-3 3" stroke="#ffc107"></path></svg> drag <svg class="help-marker-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="rgba(255,0,0,0.25)" stroke="rgba(255,50,50,0.95)" stroke-width="2"></circle><path d="M8 8l8 8M16 8l-8 8" stroke="#ffc107" stroke-width="2.2" stroke-linecap="round"></path></svg></span>
+                                <span class="help-keybind-desc">Move the target marker along the trajectory</span>
+                            </div>
+
+                            <div class="help-keybind-row">
+                                <span class="help-keybind-keys"><kbd>Shift</kbd> + <svg class="help-mouse-icon" viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="2" width="12" height="20" rx="6"></rect><path d="M3 9h12"></path><rect x="7.5" y="4.5" width="3" height="7" rx="1.5" fill="#ffc107" stroke="none"></rect><path d="M20 8l2-2 2 2M20 16l2 2 2-2" stroke="#ffc107"></path></svg></span>
+                                <span class="help-keybind-desc">Move the target 25 m</span>
+                            </div>
+
+                            <div class="help-keybind-row">
+                                <span class="help-keybind-keys"><kbd>Ctrl</kbd> + <svg class="help-mouse-icon" viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="2" width="12" height="20" rx="6"></rect><path d="M3 9h12"></path><rect x="7.5" y="4.5" width="3" height="7" rx="1.5" fill="#ffc107" stroke="none"></rect><path d="M20 8l2-2 2 2M20 16l2 2 2-2" stroke="#ffc107"></path></svg></span>
+                                <span class="help-keybind-desc">Move the target 10 m</span>
+                            </div>
+
+                            <div class="help-keybind-row">
+                                <span class="help-keybind-keys"><kbd>H</kbd></span>
+                                <span class="help-keybind-desc">Hide or show the target panel</span>
+                            </div>
+
+                            <div class="help-keybind-row">
+                                <span class="help-keybind-keys"><kbd>Esc</kbd></span>
+                                <span class="help-keybind-desc">Remove the target</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <div id="mapHistoryModal" class="modal-overlay">
             <div class="modal-content history-modal">
                 <div class="modal-brand-header">
@@ -1244,10 +1346,10 @@
             </div>
         </div>
 
-        <script src="js/maps.js?v=1.4.7-11"></script>
+        <script src="js/maps.js?v=1.5.0-93"></script>
 
-        <script src="js/ballistics.js?v=1.4.7-11"></script>
+        <script src="js/ballistics.js?v=1.5.0-93"></script>
 
-        <script src="js/script.js?v=1.4.7-11"></script>
+        <script src="js/script.js?v=1.5.0-93"></script>
     </body>
 </html>

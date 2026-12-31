@@ -2,7 +2,7 @@
 // 1. DATA & CONFIGURATION
 // ==========================================
 
-const APP_VERSION = "v1.4.7";
+const APP_VERSION = "v1.5.0";
 const GAME_VERSION = "Update 22";
 
 const versionMap = {
@@ -54,6 +54,7 @@ let activeTarget = null;
 let activeMapKey = "CAR";
 let rulerEnabled = false;
 let hudEnabled = false;
+let toolbarCollapsed = false;
 let manualCalcFaction = "us";
 let currentStrongpoints = [];
 let labelCache = [];
@@ -62,6 +63,7 @@ let calcInputVal = "";
 let calcHistory = [];
 let historyCollapsed = true;
 let historyEnabled = false;
+let restoreManualCalcOpenOnLoad = false;
 
 let customArtillery = [];
 let placementMode = false;
@@ -70,11 +72,15 @@ let moveMode = false;
 let movingGunId = null;
 let activeCustomGunId = null;
 
-let trajSliderEnabled = false;
-let originalAngle = 0;
-let trajUpdatePending = false;
-
 let rulerLabelPool = [];
+let rulerTickNodes = [];
+let _lastRulerDrawScale = null;
+let rulerDrag = null;
+let impactCalloutAngle = null;
+let impactCalloutTargetAngle = 0;
+let impactCalloutAnimRaf = 0;
+let impactCalloutLastTs = 0;
+let targetPanelHidden = false;
 
 let stickyLabelsCache = { cols: [], rows: [] };
 let cachedSubGrid = null;
@@ -83,6 +89,7 @@ let _mapRectTime = 0;
 
 let _lastMobDist = null;
 let _lastMobMil = null;
+let _lastMobBearing = null;
 let _lastMobGrid = null;
 
 let _lastRingDiameter = -1;
@@ -114,12 +121,6 @@ const cached = {
   },
   get mapStage() {
     return this.getElem("mapStage");
-  },
-  get trajCurrentMil() {
-    return this.getElem("trajCurrentMil");
-  },
-  get trajCurrentMeter() {
-    return this.getElem("trajCurrentMeter");
   },
   get factionLabel() {
     return this.getElem("factionLabel");
@@ -205,14 +206,30 @@ const stopMapInteraction = (e) => {
   e.stopPropagation();
 };
 
+function haptic(pattern) {
+  if (typeof navigator.vibrate !== "function") return;
+  try {
+    navigator.vibrate(pattern);
+  } catch (error) {}
+}
+
+function getRenderedPan() {
+  const useFloats = _cachedDPR || (isFirefox && state.scale > 1.05);
+  return {
+    x: useFloats ? state.pointX : Math.round(state.pointX),
+    y: useFloats ? state.pointY : Math.round(state.pointY),
+  };
+}
+
 function triggerFirePulse(x, y) {
   const wrap = cached.mapWrap || document.getElementById("mapContainer");
   if (!wrap) return;
   if (isNaN(x) || isNaN(y)) return;
 
   const drawScale = state.scale * state.fitScale;
-  const screenX = state.pointX + x * drawScale;
-  const screenY = state.pointY + y * drawScale;
+  const pan = getRenderedPan();
+  const screenX = pan.x + x * drawScale;
+  const screenY = pan.y + y * drawScale;
 
   const pulse = document.createElement("div");
   pulse.className = "shot-pulse";
@@ -559,6 +576,54 @@ function getGridRef(gameX, gameY) {
   return `${colChar}${rowChar}`;
 }
 
+function getSubGridPosition(gameX, gameY, divisions = 3) {
+  const dims = getMapDimensions();
+  const halfWidth = dims.width / 2 / GAME_UNITS_PER_METER;
+  const halfHeight = dims.height / 2 / GAME_UNITS_PER_METER;
+  const xMeters = gameX / GAME_UNITS_PER_METER + halfWidth;
+  const yMeters = halfHeight - gameY / GAME_UNITS_PER_METER;
+  const totalW = dims.width / GAME_UNITS_PER_METER;
+  const totalH = dims.height / GAME_UNITS_PER_METER;
+  if (xMeters < 0 || xMeters > totalW || yMeters < 0 || yMeters > totalH) {
+    return null;
+  }
+  const sectionWidth = totalW / 10;
+  const sectionHeight = totalH / 10;
+  const colIndex = Math.min(9, Math.floor(xMeters / sectionWidth));
+  const rowIndex = Math.min(9, Math.floor(yMeters / sectionHeight));
+  const fx = (xMeters - colIndex * sectionWidth) / sectionWidth;
+  const fy = (yMeters - rowIndex * sectionHeight) / sectionHeight;
+  return {
+    col: Math.min(divisions - 1, Math.max(0, Math.floor(fx * divisions))),
+    row: Math.min(divisions - 1, Math.max(0, Math.floor(fy * divisions))),
+  };
+}
+
+let _hudSubgridCells = null;
+
+function updateHudSubgrid(gameX, gameY) {
+  const el = document.getElementById("hudSubgrid");
+  if (!el) return;
+  if (!_hudSubgridCells) {
+    for (let i = 0; i < 9; i++) {
+      const cell = document.createElement("div");
+      cell.className = "hud-subgrid-cell";
+      el.appendChild(cell);
+    }
+    _hudSubgridCells = [...el.children];
+  }
+  const pos = getSubGridPosition(gameX, gameY, 3);
+  el.classList.toggle("hidden", !pos);
+  if (!pos) {
+    _hudSubgridCells.forEach((cell) => cell.classList.remove("active"));
+    return;
+  }
+  const activeIndex = pos.row * 3 + pos.col;
+  _hudSubgridCells.forEach((cell, i) => {
+    cell.classList.toggle("active", i === activeIndex);
+  });
+}
+
 function toggleTransitions(enable) {
   mapStage.classList.remove("zoom-transition");
   const labelLayer = document.getElementById("labelLayer");
@@ -575,8 +640,9 @@ function setZoomLevel(newLevel, mouseX = null, mouseY = null) {
   const newZoom = getEffectiveZoom();
 
   if (mouseX !== null && mouseY !== null) {
-    const worldX = (mouseX - state.pointX) / prevZoom;
-    const worldY = (mouseY - state.pointY) / prevZoom;
+    const pan = getRenderedPan();
+    const worldX = (mouseX - pan.x) / prevZoom;
+    const worldY = (mouseY - pan.y) / prevZoom;
 
     state.pointX = mouseX - worldX * newZoom;
     state.pointY = mouseY - worldY * newZoom;
@@ -825,6 +891,43 @@ function getGunBaseRotation(team, mapConfig, individualRotation) {
   }
 }
 
+// The in-game marker tooltip measures from the gunner's seat viewpoint
+// (APlayerCameraManager::GetCameraLocation -> seat bGunnerEyepoint socket),
+// not from the gun actor's map position. Offsets below are the socket's
+// horizontal component-space position on the howitzer skeleton:
+// bGunnerEyepoint relative to its turret bone plus the turret bone's offset.
+const GUNNER_EYEPOINT_OFFSETS = {
+  us: { x: 43, y: -78 },
+  com: { x: 43, y: -78 },
+  ger: { x: 43, y: -99.19426 },
+  rus: { x: 43, y: -85.997773 },
+};
+const COM_ARTILLERY_MAPS = new Set(["DRI", "ELA", "JUN", "TOB"]);
+const RUS_ARTILLERY_MAPS = new Set(["KHA", "KUR", "SMO", "STA", "BAL"]);
+
+function getGunModelKey(team, mapKey = activeMapKey) {
+  const teamKey = String(team || "").toLowerCase();
+  const isAxis = ["ger", "axis", "afrika"].some((x) => teamKey.includes(x));
+  if (isAxis) return "ger";
+  if (RUS_ARTILLERY_MAPS.has(mapKey)) return "rus";
+  if (COM_ARTILLERY_MAPS.has(mapKey)) return "com";
+  return "us";
+}
+
+function getGunnerCoordsForGun(gun, mapKey = activeMapKey) {
+  const mapConfig = MAP_DATABASE[mapKey] || null;
+  const team = gun.team || activeFaction;
+  const rotation = getGunBaseRotation(team, mapConfig, gun.rotation);
+  const offset = GUNNER_EYEPOINT_OFFSETS[getGunModelKey(team, mapKey)];
+  const rad = (rotation * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  // Component +X / +Y to app game coordinates (gameY is inverted level Y).
+  const dx = offset.x * cos - offset.y * sin;
+  const dy = -offset.x * sin - offset.y * cos;
+  return { x: gun.gameX + dx, y: gun.gameY + dy };
+}
+
 function renderMarkers() {
   const markersLayer = cached.markersLayer;
   if (!markersLayer) return;
@@ -925,30 +1028,18 @@ function renderMarkers() {
               gunLabel.style.color = "#ffffff";
             }
             if (activeTarget) {
-              const gunPos = { x: point.gameX, y: point.gameY };
+              const gunPos = getGunnerCoordsForGun(point);
               const factionLabel =
                 document.getElementById("factionLabel").innerText;
               const dx = activeTarget.gameX - gunPos.x;
               const dy = activeTarget.gameY - gunPos.y;
               const distanceUnits = Math.sqrt(dx * dx + dy * dy);
-              const correctedDistance = Math.floor(
+              const correctedDistance = Math.round(
                 distanceUnits / GAME_UNITS_PER_METER,
               );
               const newMil = getMilFromTable(correctedDistance, factionLabel);
               activeTarget.distance = correctedDistance;
               activeTarget.mil = newMil;
-              if (trajSliderEnabled) {
-                originalAngle = Math.atan2(dy, dx);
-                const trajInput = document.getElementById("trajectoryRange");
-                if (trajInput) trajInput.value = correctedDistance;
-                const milDisplay = document.getElementById("trajCurrentMil");
-                const meterDisplay =
-                  document.getElementById("trajCurrentMeter");
-                if (milDisplay)
-                  milDisplay.innerText = newMil !== null ? newMil : "OUT";
-                if (meterDisplay)
-                  meterDisplay.innerText = correctedDistance + "m";
-              }
             }
             renderMarkers();
             renderTargeting();
@@ -1143,28 +1234,17 @@ function renderMarkers() {
       updateMapCursor();
 
       if (activeTarget) {
-        const gunPos = { x: gun.gameX, y: gun.gameY };
+        const gunPos = getGunnerCoordsForGun(gun);
         const factionLabel = document.getElementById("factionLabel").innerText;
         const dx = activeTarget.gameX - gunPos.x;
         const dy = activeTarget.gameY - gunPos.y;
         const distanceUnits = Math.sqrt(dx * dx + dy * dy);
-        const correctedDistance = Math.floor(
+        const correctedDistance = Math.round(
           distanceUnits / GAME_UNITS_PER_METER,
         );
         const newMil = getMilFromTable(correctedDistance, factionLabel);
         activeTarget.distance = correctedDistance;
         activeTarget.mil = newMil;
-
-        if (trajSliderEnabled) {
-          originalAngle = Math.atan2(dy, dx);
-          const trajInput = document.getElementById("trajectoryRange");
-          if (trajInput) trajInput.value = correctedDistance;
-          const milDisplay = document.getElementById("trajCurrentMil");
-          const meterDisplay = document.getElementById("trajCurrentMeter");
-          if (milDisplay)
-            milDisplay.innerText = newMil !== null ? newMil : "OUT";
-          if (meterDisplay) meterDisplay.innerText = correctedDistance + "m";
-        }
       }
 
       renderMarkers();
@@ -1483,7 +1563,7 @@ function getActiveGunCoords() {
     const gun = customArtillery.find(
       (g) => g.id === activeCustomGunId && g.team === activeFaction,
     );
-    if (gun) return { x: gun.gameX, y: gun.gameY };
+    if (gun) return getGunnerCoordsForGun(gun);
   }
 
   if (activeGunIndex === -1 && customArtillery.length > 0) {
@@ -1491,10 +1571,9 @@ function getActiveGunCoords() {
       (g) => g.team === activeFaction,
     );
     if (factionCustomGuns.length > 0) {
-      return {
-        x: factionCustomGuns[factionCustomGuns.length - 1].gameX,
-        y: factionCustomGuns[factionCustomGuns.length - 1].gameY,
-      };
+      return getGunnerCoordsForGun(
+        factionCustomGuns[factionCustomGuns.length - 1],
+      );
     }
   }
 
@@ -1512,7 +1591,7 @@ function getActiveGunCoords() {
 
   const index = activeGunIndex % teamArty.length;
   const gun = teamArty[index];
-  return { x: gun.gameX, y: gun.gameY };
+  return getGunnerCoordsForGun(gun);
 }
 
 function getRangeOverlayScreenState() {
@@ -1525,14 +1604,12 @@ function getRangeOverlayScreenState() {
   const gunPixel = gameToImagePixels(gunPos.x, gunPos.y, w, h);
   const drawScale = state.scale * state.fitScale;
 
-  const useFloats = _cachedDPR || (isFirefox && state.scale > 1.05);
-  const renderedX = useFloats ? state.pointX : Math.round(state.pointX);
-  const renderedY = useFloats ? state.pointY : Math.round(state.pointY);
+  const pan = getRenderedPan();
   const metersToPixels = (w / getMapDimensions().width) * GAME_UNITS_PER_METER;
 
   return {
-    screenX: renderedX + gunPixel.x * drawScale,
-    screenY: renderedY + gunPixel.y * drawScale,
+    screenX: pan.x + gunPixel.x * drawScale,
+    screenY: pan.y + gunPixel.y * drawScale,
     drawScale,
     metersToPixels,
   };
@@ -1575,41 +1652,485 @@ function updateMinRangeOverlay() {
   minOverlay.style.display = "block";
 }
 
+function getImpactHitDistance(clientX, clientY) {
+  if (!activeTarget) return Infinity;
+  const mapImage = cached.mapImage;
+  const mapEl = cached.mapContainer;
+  if (!mapImage || !mapImage.naturalWidth || !mapEl) return Infinity;
+  const w = mapImage.naturalWidth;
+  const h = mapImage.naturalHeight;
+  const end = gameToImagePixels(activeTarget.gameX, activeTarget.gameY, w, h);
+  const drawScale = state.scale * state.fitScale;
+  const rect = mapEl.getBoundingClientRect();
+  const pan = getRenderedPan();
+  const ex = rect.left + pan.x + end.x * drawScale;
+  const ey = rect.top + pan.y + end.y * drawScale;
+  return Math.hypot(clientX - ex, clientY - ey);
+}
+
+let rulerRenderRaf = 0;
+
+function scheduleRulerTargetRender() {
+  if (rulerRenderRaf) return;
+  rulerRenderRaf = requestAnimationFrame(() => {
+    rulerRenderRaf = 0;
+    toggleTransitions(false);
+    renderTargeting();
+    render();
+  });
+}
+
+let trajectoryPreviewTimer = null;
+let trajectoryPreviewDelta = 0;
+
+function showTrajectoryPreview(delta) {
+  trajectoryPreviewDelta = delta;
+  if (trajectoryPreviewTimer) clearTimeout(trajectoryPreviewTimer);
+  trajectoryPreviewTimer = setTimeout(() => {
+    trajectoryPreviewDelta = 0;
+    document.querySelector(".panel-dist-delta")?.remove();
+  }, 1300);
+}
+
+function stepTargetDistance(deltaMeters, showPreview = true) {
+  if (!activeTarget) return;
+  const gunPos = getActiveGunCoords();
+  if (!gunPos) return;
+  const dx = activeTarget.gameX - gunPos.x;
+  const dy = activeTarget.gameY - gunPos.y;
+  const len = Math.hypot(dx, dy);
+  if (len <= 0) return;
+  setTargetAlongLine(
+    gunPos.x,
+    gunPos.y,
+    dx / len,
+    dy / len,
+    activeTarget.distance + deltaMeters,
+    showPreview,
+  );
+}
+
+function setTargetAlongLine(
+  gunX,
+  gunY,
+  ux,
+  uy,
+  distMeters,
+  showPreview = false,
+) {
+  const clamped = Math.max(
+    MIN_RANGE_METERS,
+    Math.min(1600, distMeters),
+  );
+  const distUnits = clamped * GAME_UNITS_PER_METER;
+  let newX = gunX + ux * distUnits;
+  let newY = gunY + uy * distUnits;
+  newX = Math.max(GAME_LEFT, Math.min(GAME_RIGHT, newX));
+  newY = Math.max(GAME_BOTTOM, Math.min(GAME_TOP, newY));
+
+  const prevDistance = activeTarget?.distance ?? null;
+  const finalDist = Math.round(
+    Math.hypot(newX - gunX, newY - gunY) / GAME_UNITS_PER_METER,
+  );
+  const factionLabel = cached.factionLabel.innerText;
+  const newMil = getMilFromTable(finalDist, factionLabel);
+  activeTarget = {
+    gameX: newX,
+    gameY: newY,
+    distance: finalDist,
+    mil: newMil,
+  };
+
+  scheduleRulerTargetRender();
+  if (showPreview) {
+    showTrajectoryPreview(
+      prevDistance !== null
+        ? finalDist - prevDistance
+        : Math.round(distMeters - clamped),
+    );
+  }
+}
+
+function tryStartRulerDrag(
+  clientX,
+  clientY,
+  pointerType = "mouse",
+) {
+  if (IS_MOBILE && hudEnabled) return false;
+  if (!activeTarget) return false;
+  const impactThreshold = pointerType === "touch" || IS_MOBILE ? 16 : 18;
+  if (getImpactHitDistance(clientX, clientY) > impactThreshold) return false;
+  const gunPos = getActiveGunCoords();
+  if (!gunPos) return false;
+  const dx = activeTarget.gameX - gunPos.x;
+  const dy = activeTarget.gameY - gunPos.y;
+  const len = Math.hypot(dx, dy);
+  if (len <= 0) return false;
+
+  const isTouchDrag = pointerType === "touch" || IS_MOBILE;
+  rulerDrag = {
+    gunX: gunPos.x,
+    gunY: gunPos.y,
+    ux: dx / len,
+    uy: dy / len,
+    haptic: isTouchDrag,
+    lastHapticStep: Math.floor((activeTarget.distance || 0) / 25),
+  };
+  state.panning = false;
+  isDragging = true;
+  mapContainer.style.cursor = "grabbing";
+  if (isTouchDrag) haptic(25);
+  updateRulerDrag(clientX, clientY);
+  return true;
+}
+
+function updateRulerDrag(clientX, clientY) {
+  if (!rulerDrag) return;
+  const mapImage = cached.mapImage;
+  const mapEl = cached.mapContainer;
+  if (!mapImage || !mapImage.naturalWidth || !mapEl) return;
+  const w = mapImage.naturalWidth;
+  const h = mapImage.naturalHeight;
+  const drawScale = state.scale * state.fitScale;
+  if (drawScale <= 0) return;
+  const rect = mapEl.getBoundingClientRect();
+  const pan = getRenderedPan();
+  const rawImgX = (clientX - rect.left - pan.x) / drawScale;
+  const rawImgY = (clientY - rect.top - pan.y) / drawScale;
+  const pointer = imagePixelsToGame(rawImgX, rawImgY, w, h);
+
+  const along =
+    (pointer.x - rulerDrag.gunX) * rulerDrag.ux +
+    (pointer.y - rulerDrag.gunY) * rulerDrag.uy;
+  setTargetAlongLine(
+    rulerDrag.gunX,
+    rulerDrag.gunY,
+    rulerDrag.ux,
+    rulerDrag.uy,
+    along / GAME_UNITS_PER_METER,
+  );
+
+  if (rulerDrag.haptic && activeTarget) {
+    const step = Math.floor((activeTarget.distance || 0) / 25);
+    if (step !== rulerDrag.lastHapticStep) {
+      rulerDrag.lastHapticStep = step;
+      haptic(12);
+    }
+  }
+}
+
+function endRulerDrag() {
+  if (!rulerDrag) return;
+  const shouldHaptic = rulerDrag.haptic;
+  rulerDrag = null;
+  mapContainer.style.cursor = "";
+  if (shouldHaptic) haptic(15);
+}
+
+function updateRulerScale(drawScale) {
+  const mapContainer = cached.mapContainer;
+  const visualScale =
+    1 + 0.28 * (1 - 1 / Math.max(1, state.scale || 1));
+  if (mapContainer) {
+    mapContainer.style.setProperty(
+      "--ruler-inv-scale",
+      String(1 / Math.max(drawScale, 0.001)),
+    );
+    mapContainer.style.setProperty(
+      "--ruler-visual-scale",
+      visualScale.toFixed(3),
+    );
+  }
+
+  if (!rulerEnabled) return;
+  if (_lastRulerDrawScale === drawScale) return;
+  _lastRulerDrawScale = drawScale;
+
+  const mapImage = cached.mapImage;
+  if (!mapImage || !mapImage.naturalWidth) return;
+  const dims = getMapDimensions();
+  if (!dims || !dims.width) return;
+
+  const pixelsPerMeter =
+    (mapImage.naturalWidth / dims.width) * GAME_UNITS_PER_METER;
+  const pxPerMeterScreen = pixelsPerMeter * drawScale;
+  if (!Number.isFinite(pxPerMeterScreen) || pxPerMeterScreen <= 0) return;
+
+  const minLabelGap = IS_MOBILE ? 76 : 72;
+  const labelStep = Math.max(
+    100,
+    Math.ceil(minLabelGap / (100 * pxPerMeterScreen)) * 100,
+  );
+
+  for (const tick of rulerTickNodes) {
+    const dist = Number(tick.dataset.distance);
+    if (!Number.isFinite(dist)) continue;
+    const major = dist % labelStep === 0;
+    tick.style.display = major ? "" : "none";
+    tick.classList.toggle("ruler-tick-major", major);
+    const rScreen = 4.1 * visualScale;
+    tick.setAttribute("r", String(rScreen / drawScale));
+  }
+
+  for (const label of rulerLabelPool) {
+    if (label.dataset.used !== "1") continue;
+    const dist = Number(label.dataset.distance);
+    label.style.display =
+      Number.isFinite(dist) && dist % labelStep === 0 ? "flex" : "none";
+  }
+}
+
+function setTargetPanelHidden(hidden) {
+  targetPanelHidden = hidden;
+  const panel = cached.targetDataPanel;
+  if (panel) panel.classList.toggle("hidden", hidden);
+  const reopenBtn = document.getElementById("panelReopenBtn");
+  if (reopenBtn) {
+    reopenBtn.classList.toggle("show", hidden && !!activeTarget);
+  }
+}
+
+function getBearingText(fromX, fromY, toX, toY) {
+  let bearing = Math.atan2(toX - fromX, toY - fromY) * (180 / Math.PI);
+  if (bearing < 0) bearing += 360;
+  return Math.floor(bearing) + "°";
+}
+
+function shortestAngleDelta(from, to) {
+  let d = (to - from) % 360;
+  if (d > 180) d -= 360;
+  if (d < -180) d += 360;
+  return d;
+}
+
+function resetImpactCalloutOrbit() {
+  if (impactCalloutAnimRaf) {
+    cancelAnimationFrame(impactCalloutAnimRaf);
+    impactCalloutAnimRaf = 0;
+  }
+  impactCalloutAngle = null;
+  impactCalloutLastTs = 0;
+}
+
+function getImpactCalloutGeometry(callout) {
+  if (!activeTarget) return null;
+  const mapImage = cached.mapImage;
+  if (!mapImage || !mapImage.naturalWidth || !mapImage.naturalHeight) {
+    return null;
+  }
+  const w = mapImage.naturalWidth;
+  const h = mapImage.naturalHeight;
+  const dims = getMapDimensions();
+  if (!dims || !dims.width) return null;
+  const pixelsPerMeter = (w / dims.width) * GAME_UNITS_PER_METER;
+  const end = gameToImagePixels(activeTarget.gameX, activeTarget.gameY, w, h);
+  const dangerZoneRadiusPx = 30.0 * pixelsPerMeter;
+  const drawScale = state.scale * state.fitScale;
+  if (!drawScale) return null;
+
+  const rect =
+    _mapRectCache && Date.now() - _mapRectTime < 100
+      ? _mapRectCache
+      : mapContainer.getBoundingClientRect();
+  const pan = getRenderedPan();
+  const targetX = rect.left + pan.x + end.x * drawScale;
+  const targetY = rect.top + pan.y + end.y * drawScale;
+  const radiusScreen = dangerZoneRadiusPx * drawScale;
+
+  if (!callout._boxW || !callout._boxH) {
+    callout._boxW = callout.offsetWidth;
+    callout._boxH = callout.offsetHeight;
+  }
+  if (!callout._boxW || !callout._boxH) return null;
+  const visualScale =
+    1 + 0.28 * (1 - 1 / Math.max(1, state.scale || 1));
+  const halfW = (callout._boxW * visualScale) / 2;
+  const halfH = (callout._boxH * visualScale) / 2;
+  const overlap = IS_MOBILE
+    ? Math.min(12, Math.max(2, radiusScreen * 0.35))
+    : 12;
+
+  return {
+    callout,
+    rect,
+    pan,
+    drawScale,
+    targetX,
+    targetY,
+    radiusScreen,
+    halfW,
+    halfH,
+    overlap,
+  };
+}
+
+function drawImpactCalloutAtAngle(angle) {
+  const callout = document.querySelector(".impact-mil-callout");
+  if (!callout || !activeTarget) return;
+  const g = getImpactCalloutGeometry(callout);
+  if (!g) return;
+
+  const rad = (angle * Math.PI) / 180;
+  const dx = Math.cos(rad);
+  const dy = Math.sin(rad);
+  const support = Math.abs(dx) * g.halfW + Math.abs(dy) * g.halfH;
+  const dist = g.radiusScreen + support - g.overlap;
+  const centerX = g.targetX + dx * dist;
+  const centerY = g.targetY + dy * dist;
+
+  callout.style.left = `${(centerX - g.rect.left - g.pan.x) / g.drawScale}px`;
+  callout.style.top = `${(centerY - g.rect.top - g.pan.y) / g.drawScale}px`;
+
+  const ax = -dx;
+  const ay = -dy;
+  const layoutHalfW = callout._boxW / 2;
+  const layoutHalfH = callout._boxH / 2;
+  const tx = Math.abs(ax) > 1e-6 ? layoutHalfW / Math.abs(ax) : Infinity;
+  const ty = Math.abs(ay) > 1e-6 ? layoutHalfH / Math.abs(ay) : Infinity;
+  const edgeDist = Math.min(tx, ty);
+  const arrowOffset = edgeDist + 1.5;
+  callout.style.setProperty("--arrow-x", `${ax * arrowOffset}px`);
+  callout.style.setProperty("--arrow-y", `${ay * arrowOffset}px`);
+  const arrowRot = (Math.atan2(ay, ax) * 180) / Math.PI + 90;
+  callout.style.setProperty("--arrow-rot", `${arrowRot}deg`);
+}
+
+function animateImpactCallout(ts) {
+  impactCalloutAnimRaf = 0;
+  const callout = document.querySelector(".impact-mil-callout");
+  if (!callout || !activeTarget) {
+    resetImpactCalloutOrbit();
+    return;
+  }
+  const dt = impactCalloutLastTs
+    ? Math.min(48, Math.max(1, ts - impactCalloutLastTs))
+    : 16;
+  impactCalloutLastTs = ts;
+  const diff = shortestAngleDelta(
+    impactCalloutAngle,
+    impactCalloutTargetAngle,
+  );
+  if (Math.abs(diff) <= 0.25) {
+    impactCalloutAngle = impactCalloutTargetAngle;
+    drawImpactCalloutAtAngle(impactCalloutAngle);
+    return;
+  }
+  const factor = 1 - Math.exp(-dt / 85);
+  impactCalloutAngle += diff * factor;
+  drawImpactCalloutAtAngle(impactCalloutAngle);
+  impactCalloutAnimRaf = requestAnimationFrame(animateImpactCallout);
+}
+
+function positionImpactCallout() {
+  if (!activeTarget) return;
+  const callout = document.querySelector(".impact-mil-callout");
+  if (!callout) return;
+  const g = getImpactCalloutGeometry(callout);
+  if (!g) return;
+
+  let targetAngle = 0;
+  if (IS_MOBILE) {
+    const margin = 4;
+    const order = [
+      0, 15, 30, 45, 60, 75, 90, 105, 120, 135, 150, 165, 180, 195, 210, 225,
+      240, 255, 270, 285, 300, 315, 330, 345,
+    ];
+    let found = false;
+    let bestScore = -Infinity;
+    let bestAngle = 0;
+    for (const deg of order) {
+      const rad = (deg * Math.PI) / 180;
+      const dx = Math.cos(rad);
+      const dy = Math.sin(rad);
+      const support = Math.abs(dx) * g.halfW + Math.abs(dy) * g.halfH;
+      const dist = g.radiusScreen + support - g.overlap;
+      const cx = g.targetX + dx * dist;
+      const cy = g.targetY + dy * dist;
+      const score = Math.min(
+        cx - g.halfW - margin,
+        window.innerWidth - margin - (cx + g.halfW),
+        cy - g.halfH - margin,
+        window.innerHeight - margin - (cy + g.halfH),
+      );
+      if (score >= 0) {
+        targetAngle = deg;
+        found = true;
+        break;
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestAngle = deg;
+      }
+    }
+    if (!found) targetAngle = bestAngle;
+  }
+
+  impactCalloutTargetAngle = targetAngle;
+  if (impactCalloutAngle === null) {
+    impactCalloutAngle = targetAngle;
+    drawImpactCalloutAtAngle(impactCalloutAngle);
+    return;
+  }
+  drawImpactCalloutAtAngle(impactCalloutAngle);
+  const diff = shortestAngleDelta(impactCalloutAngle, targetAngle);
+  if (Math.abs(diff) <= 0.15) {
+    if (impactCalloutAnimRaf) {
+      cancelAnimationFrame(impactCalloutAnimRaf);
+      impactCalloutAnimRaf = 0;
+    }
+    impactCalloutAngle = targetAngle;
+    drawImpactCalloutAtAngle(impactCalloutAngle);
+    return;
+  }
+  if (!impactCalloutAnimRaf) {
+    impactCalloutLastTs = 0;
+    impactCalloutAnimRaf = requestAnimationFrame(animateImpactCallout);
+  }
+}
+
 function renderTargeting() {
   const layer = cached.markersLayer;
   const panel = cached.targetDataPanel;
+  const reopenBtnExisting = document.getElementById("panelReopenBtn");
 
   layer
-    .querySelectorAll(".trajectory-visual, .impact-marker, .impact-circles-svg")
+    .querySelectorAll(
+      ".trajectory-visual, .impact-marker, .impact-mil-callout, .impact-circles-svg",
+    )
     .forEach((el) => el.remove());
+  rulerTickNodes = [];
+  _lastRulerDrawScale = null;
 
   if (filterMode) {
+    resetImpactCalloutOrbit();
     if (panel) panel.classList.add("hidden");
+    if (reopenBtnExisting) reopenBtnExisting.classList.remove("show");
     rulerLabelPool.forEach((el) => (el.style.display = "none"));
     syncFireBtn();
     return;
   }
 
   if (!activeTarget || !getActiveGunCoords()) {
+    resetImpactCalloutOrbit();
     if (panel) panel.classList.add("hidden");
+    if (reopenBtnExisting) reopenBtnExisting.classList.remove("show");
     rulerLabelPool.forEach((el) => (el.style.display = "none"));
     syncFireBtn();
     return;
   }
 
   if (panel) {
-    panel.classList.remove("hidden");
-
     let closeBtn = panel.querySelector(".panel-close-btn");
     if (!closeBtn) {
       closeBtn = document.createElement("div");
       closeBtn.className = "panel-close-btn";
       closeBtn.innerHTML = "✕";
-      closeBtn.title = "Clear target (ESC also works)";
+      closeBtn.title = "Clear target";
       panel.appendChild(closeBtn);
 
       closeBtn.addEventListener("click", (e) => {
         e.stopImmediatePropagation();
+        targetPanelHidden = false;
         activeTarget = null;
         renderMarkers();
         renderTargeting();
@@ -1618,6 +2139,38 @@ function renderTargeting() {
         if (navigator.vibrate) navigator.vibrate(20);
       });
     }
+
+    let hideBtn = panel.querySelector(".panel-hide-btn");
+    if (!hideBtn) {
+      hideBtn = document.createElement("div");
+      hideBtn.className = "panel-hide-btn";
+      hideBtn.innerHTML = "–";
+      hideBtn.title = "Hide panel (H)";
+      panel.appendChild(hideBtn);
+
+      hideBtn.addEventListener("click", (e) => {
+        e.stopImmediatePropagation();
+        setTargetPanelHidden(true);
+      });
+    }
+
+    let reopenBtn = document.getElementById("panelReopenBtn");
+    if (!reopenBtn) {
+      reopenBtn = document.createElement("div");
+      reopenBtn.id = "panelReopenBtn";
+      reopenBtn.className = "panel-reopen-btn";
+      reopenBtn.textContent = "MIL ▾";
+      reopenBtn.title = "Show target panel (H)";
+      (panel.parentElement || panel).appendChild(reopenBtn);
+
+      reopenBtn.addEventListener("click", (e) => {
+        e.stopImmediatePropagation();
+        setTargetPanelHidden(false);
+      });
+    }
+
+    panel.classList.toggle("hidden", targetPanelHidden);
+    reopenBtn.classList.toggle("show", targetPanelHidden);
   }
 
   syncFireBtn();
@@ -1675,8 +2228,29 @@ function renderTargeting() {
   linePath.setAttribute("x2", lineLength);
   linePath.setAttribute("y2", "0");
 
-  linePath.style.strokeDasharray = "8, 6";
+  const ghostGroup = document.createElementNS(
+    "http://www.w3.org/2000/svg",
+    "g",
+  );
+  ghostGroup.setAttribute("class", "ruler-ghost-scale");
 
+  function createGhostBand(radiusMeters, className) {
+    const band = document.createElementNS(
+      "http://www.w3.org/2000/svg",
+      "line",
+    );
+    band.setAttribute("x1", "0");
+    band.setAttribute("y1", "0");
+    band.setAttribute("x2", String(totalDistPx));
+    band.setAttribute("y2", "0");
+    band.setAttribute("class", className);
+    band.style.strokeWidth = `${radiusMeters * 2 * pixelsPerMeter}px`;
+    return band;
+  }
+
+  ghostGroup.appendChild(createGhostBand(30.0, "ghost-dispersion-band"));
+  ghostGroup.appendChild(createGhostBand(20.0, "ghost-lethal-band"));
+  lineSvg.appendChild(ghostGroup);
   lineSvg.appendChild(linePath);
 
   let poolIdx = 0;
@@ -1739,9 +2313,14 @@ function renderTargeting() {
       );
       tick.setAttribute("cx", markerX);
       tick.setAttribute("cy", "0");
-      tick.setAttribute("r", "3");
+      tick.setAttribute(
+        "r",
+        String(4.1 / Math.max(state.scale * state.fitScale, 0.001)),
+      );
       tick.setAttribute("class", "ruler-tick");
+      tick.dataset.distance = String(distanceAtMarker);
       lineSvg.appendChild(tick);
+      rulerTickNodes.push(tick);
 
       const labelX = start.x + cosAngle * markerX;
       const labelY = start.y + sinAngle * markerX;
@@ -1760,9 +2339,11 @@ function renderTargeting() {
         layer.appendChild(milLabel);
       }
 
-      milLabel.style.display = "block";
-
-      milLabel.style.transform = `translate(${labelX}px, ${labelY}px) translate(-50%, -100%)`;
+      milLabel.style.display = "flex";
+      milLabel.style.left = `${labelX}px`;
+      milLabel.style.top = `${labelY}px`;
+      milLabel.dataset.distance = String(distanceAtMarker);
+      milLabel.dataset.used = "1";
 
       if (!milLabel.firstChild) {
         const milDiv = document.createElement("div");
@@ -1781,7 +2362,10 @@ function renderTargeting() {
 
   for (let k = poolIdx; k < rulerLabelPool.length; k++) {
     rulerLabelPool[k].style.display = "none";
+    rulerLabelPool[k].dataset.used = "0";
   }
+
+  updateRulerScale(state.scale * state.fitScale);
 
   layer.prepend(lineSvg);
 
@@ -1833,7 +2417,13 @@ function renderTargeting() {
   updateBeyondRangeOverlay();
   updateMinRangeOverlay();
 
-  if (elDist) elDist.innerText = `${Math.round(totalDistanceMeters)}m`;
+  if (elDist) {
+    const distText = `${Math.round(totalDistanceMeters)}m`;
+    elDist.innerHTML =
+      trajectoryPreviewDelta !== 0
+        ? `${distText}<span class="panel-dist-delta">${trajectoryPreviewDelta > 0 ? "+" : ""}${trajectoryPreviewDelta}m</span>`
+        : distText;
+  }
 
   const factionLabel = cached.factionLabel.innerText;
   const currentMil = getMilFromTable(
@@ -1843,15 +2433,27 @@ function renderTargeting() {
   activeTarget.distance = Math.round(totalDistanceMeters);
   activeTarget.mil = currentMil;
 
+  const targetBearingText = getBearingText(
+    gunPos.x,
+    gunPos.y,
+    activeTarget.gameX,
+    activeTarget.gameY,
+  );
+
+  const milCallout = document.createElement("div");
+  milCallout.className = "impact-mil-callout";
+  if (!currentMil) milCallout.classList.add("is-out");
+  const milCalloutValue = currentMil ? String(currentMil) : "OUT";
+  const targetDistanceMeters = Math.round(totalDistanceMeters);
+  milCallout.innerHTML =
+    `<span class="impact-mil-bearing">${targetBearingText}</span>` +
+    `<span class="impact-mil-value">${milCalloutValue}</span>` +
+    `<span class="impact-mil-distance">${targetDistanceMeters}m</span>`;
+  layer.appendChild(milCallout);
+  positionImpactCallout();
+
   if (elBearing) {
-    const dx = activeTarget.gameX - gunPos.x;
-    const dy = activeTarget.gameY - gunPos.y;
-
-    let bearing = Math.atan2(dx, dy) * (180 / Math.PI);
-
-    if (bearing < 0) bearing += 360;
-
-    elBearing.innerText = Math.floor(bearing) + "°";
+    elBearing.innerText = targetBearingText;
   }
 
   if (currentMil) {
@@ -1889,6 +2491,7 @@ function render() {
 
   if (mapContainer)
     mapContainer.style.setProperty("--current-scale", drawScale);
+  document.documentElement.style.setProperty("--current-scale", String(drawScale));
   const mapStage = cached.mapStage;
   mapStage.style.setProperty("--effective-zoom", drawScale);
 
@@ -1918,8 +2521,8 @@ function render() {
   const isMob = IS_MOBILE;
   const strokeBase = isMob ? 10 : 8;
   const strokeExp = isMob ? 0.5 : 0.6;
-  const dynStroke = strokeBase / Math.pow(state.scale, strokeExp);
-  const finalStroke = Math.max(1.5, Math.min(10, dynStroke));
+  const trajectoryStroke = (isMob ? 15 : 12) / Math.pow(state.scale, strokeExp);
+  const finalStroke = Math.max(2.0, Math.min(14, trajectoryStroke));
   mapContainer.style.setProperty("--dynamic-stroke", `${finalStroke}px`);
 
   const dynCircleStroke =
@@ -1929,21 +2532,22 @@ function render() {
     "--dynamic-circle-stroke",
     `${finalCircleStroke}px`,
   );
+  document.documentElement.style.setProperty(
+    "--dynamic-circle-stroke",
+    `${finalCircleStroke}px`,
+  );
 
-  const isHighDPI = _cachedDPR;
+  updateRulerScale(drawScale);
 
-  const useFloats = isHighDPI || (isFirefox && state.scale > 1.05);
-
-  const finalX = useFloats ? state.pointX : Math.round(state.pointX);
-  const finalY = useFloats ? state.pointY : Math.round(state.pointY);
-
-  const transformString = `translate(${finalX}px, ${finalY}px) scale(${drawScale})`;
+  const pan = getRenderedPan();
+  const transformString = `translate(${pan.x}px, ${pan.y}px) scale(${drawScale})`;
 
   mapStage.style.transform = transformString;
 
   if (markersLayer) {
     markersLayer.style.transform = transformString;
   }
+  positionImpactCallout();
 
   updateBeyondRangeOverlay();
   updateMinRangeOverlay();
@@ -2051,6 +2655,13 @@ function updateRealScale(effectiveZoom) {
   if (elEnd && elEnd.innerText !== endText) elEnd.innerText = endText;
 }
 
+function getHllMapReferenceSide() {
+  const screenW = window.screen?.width || window.innerWidth;
+  const screenH = window.screen?.height || window.innerHeight;
+  const shortest = Math.min(screenW, screenH);
+  return (shortest * 1111) / 1440;
+}
+
 function updateDimensions() {
   const mapImage = document.getElementById("mapImage");
   const mapContainer = cached.mapContainer;
@@ -2063,14 +2674,18 @@ function updateDimensions() {
       ? _mapRectCache
       : mapContainer.getBoundingClientRect();
 
-  state.fitScale = Math.min(
-    rect.width / mapImage.naturalWidth,
-    rect.height / mapImage.naturalHeight,
-  );
-
   if (IS_MOBILE) {
+    state.fitScale = Math.min(
+      rect.width / mapImage.naturalWidth,
+      rect.height / mapImage.naturalHeight,
+    );
     MAX_ZOOM = 20;
   } else {
+    const referenceSide = getHllMapReferenceSide();
+    state.fitScale = Math.min(
+      referenceSide / mapImage.naturalWidth,
+      referenceSide / mapImage.naturalHeight,
+    );
     MAX_ZOOM = 10;
   }
 
@@ -2114,8 +2729,10 @@ function initMap() {
   if (controlsDrawer) {
     if (window.savedPanelHidden) {
       controlsDrawer.classList.add("closed");
+      document.body.classList.add("drawer-closed");
     } else {
       controlsDrawer.classList.remove("hidden-by-default");
+      document.body.classList.remove("drawer-closed");
     }
   }
 
@@ -2148,11 +2765,6 @@ function initMap() {
   mapContainer.style.cursor = "";
 
   render();
-
-  mapContainer.addEventListener("contextmenu", (e) => {
-    e.preventDefault();
-    return false;
-  });
 }
 
 // ==========================================
@@ -2181,6 +2793,7 @@ function bindDedupedPress(element, handler, options = {}) {
     if (now - lastPressTime < minInterval) return;
     lastPressTime = now;
 
+    if (IS_MOBILE) haptic(8);
     handler(e);
   };
 
@@ -2454,13 +3067,6 @@ function SelectMapFromGrid(key) {
 
   activeGunIndex = -1;
   activeFaction = null;
-
-  trajSliderEnabled = false;
-  const trajToggleBtn = document.getElementById("trajToggleBtn");
-  const trajContainer = document.getElementById("trajSliderContainer");
-
-  if (trajToggleBtn) trajToggleBtn.classList.remove("active");
-  if (trajContainer) trajContainer.classList.add("hidden");
 
   filterMode = false;
   confirmedPoints.clear();
@@ -2968,18 +3574,8 @@ function updateGunUI(config) {
 // CUSTOM ARTILLERY FUNCTIONS
 // ==========================================
 
-// Single source of truth for the mobile FIRE button.
-// Deliberately independent of the selected target/gun so the button can never
-// disappear while the HUD is on (e.g. after closing the result panel).
-function syncFireBtn() {
-  const fireBtn = cached.getElem("mobileFireBtn");
-  if (!fireBtn) return;
-
-  const show =
-    IS_MOBILE && hudEnabled && !placementMode && !moveMode && !filterMode;
-
-  fireBtn.classList.toggle("hidden", !show);
-}
+// FIRE button removed on mobile: tap the map to fire at the crosshair.
+function syncFireBtn() {}
 
 function updateMapCursor() {
   syncFireBtn();
@@ -3251,22 +3847,16 @@ function moveCustomGun(gunId, newGameX, newGameY) {
   updateMapCursor();
 
   if (activeTarget) {
-    const gunPos = { x: gun.gameX, y: gun.gameY };
+    const gunPos = getGunnerCoordsForGun(gun);
     const factionLabel = document.getElementById("factionLabel").innerText;
     const dx = activeTarget.gameX - gunPos.x;
     const dy = activeTarget.gameY - gunPos.y;
     const distanceUnits = Math.sqrt(dx * dx + dy * dy);
-    const correctedDistance = Math.floor(distanceUnits / GAME_UNITS_PER_METER);
+    const correctedDistance = Math.round(distanceUnits / GAME_UNITS_PER_METER);
     const newMil = getMilFromTable(correctedDistance, factionLabel);
 
     activeTarget.distance = correctedDistance;
     activeTarget.mil = newMil;
-
-    if (trajSliderEnabled) {
-      originalAngle = Math.atan2(dy, dx);
-      const trajInput = document.getElementById("trajectoryRange");
-      if (trajInput) trajInput.value = correctedDistance;
-    }
   }
 
   renderMarkers();
@@ -3470,12 +4060,6 @@ function initArtyControls() {
 
       activeTarget = null;
 
-      trajSliderEnabled = false;
-      const trajToggleBtn = document.getElementById("trajToggleBtn");
-      const trajContainer = document.getElementById("trajSliderContainer");
-      if (trajToggleBtn) trajToggleBtn.classList.remove("active");
-      if (trajContainer) trajContainer.classList.add("hidden");
-
       updateFactionUI(MAP_DATABASE[activeMapKey]);
       updateGunUI(MAP_DATABASE[activeMapKey]);
 
@@ -3527,7 +4111,7 @@ function initArtyControls() {
       rulerEnabled = !rulerEnabled;
       rulerToggleBtn.classList.toggle("active", rulerEnabled);
       rulerToggleBtn.blur();
-
+      haptic(12);
       renderTargeting();
       saveState();
     };
@@ -3564,6 +4148,7 @@ function initArtyControls() {
       hudEnabled = !hudEnabled;
       syncToggleUI();
       hudToggleBtn.blur();
+      haptic(18);
       render();
       saveState();
     };
@@ -3596,12 +4181,40 @@ function initArtyControls() {
   });
 
   const sidebarCalcBtn = document.getElementById("sidebarCalcBtn");
+  const helpBtn = document.getElementById("helpBtn");
+  const helpModal = document.getElementById("helpModal");
+  const closeHelpBtn = document.getElementById("closeHelpBtn");
+
+  const openHelp = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    haptic(10);
+    if (helpModal) helpModal.classList.add("active");
+  };
+  const closeHelp = () => {
+    if (helpModal) helpModal.classList.remove("active");
+  };
+
+  if (helpBtn && helpModal) {
+    helpBtn.addEventListener("click", openHelp);
+    helpBtn.addEventListener("touchstart", openHelp, { passive: false });
+  }
+  if (closeHelpBtn) {
+    closeHelpBtn.addEventListener("click", closeHelp);
+    closeHelpBtn.addEventListener("touchstart", closeHelp, { passive: false });
+  }
+  if (helpModal) {
+    helpModal.addEventListener("click", (e) => {
+      if (e.target === helpModal) closeHelp();
+    });
+  }
   if (sidebarCalcBtn) {
     const handleOpenCalc = (e) => {
       e.preventDefault();
       e.stopPropagation();
       sidebarCalcBtn.classList.add("pressed");
       setTimeout(() => sidebarCalcBtn.classList.remove("pressed"), 150);
+      haptic(10);
       openManualCalculator();
     };
     sidebarCalcBtn.addEventListener("click", handleOpenCalc);
@@ -3610,269 +4223,34 @@ function initArtyControls() {
     });
   }
 
-  const mobileFireBtn = document.getElementById("mobileFireBtn");
-  if (mobileFireBtn) {
-    let lastFireTime = 0;
-
-    const handleFire = (e) => {
-      if (e.cancelable) e.preventDefault();
-      e.stopPropagation();
-      if (e.stopImmediatePropagation) e.stopImmediatePropagation();
-
-      const now = Date.now();
-      if (now - lastFireTime < 300) {
-        return;
-      }
-      lastFireTime = now;
-
-      if (navigator.vibrate) navigator.vibrate(30);
-
-      mobileFireBtn.classList.add("pressed");
-      setTimeout(() => mobileFireBtn.classList.remove("pressed"), 150);
-
-      fireAtCenter();
-    };
-
-    mobileFireBtn.addEventListener("touchstart", handleFire, {
-      passive: false,
-    });
-    mobileFireBtn.addEventListener("click", handleFire);
-  }
-
-  const trajToggleBtn = document.getElementById("trajToggleBtn");
-  const trajContainer = document.getElementById("trajSliderContainer");
-  const trajInput = document.getElementById("trajectoryRange");
-
-  if (trajToggleBtn && trajContainer && trajInput) {
-    let trajTouchHandled = false;
-    let trajTouchTimeout = null;
-
-    const handleTrajToggle = (e) => {
-      if (e.type === "click" && trajTouchHandled) {
+  const toolbarToggleBtn = document.getElementById("toolbarToggleBtn");
+  if (toolbarToggleBtn) {
+    let toolbarTouchHandled = false;
+    let toolbarTouchTimeout = null;
+    const handleToolbarToggle = (e) => {
+      if (e.type === "click" && toolbarTouchHandled) {
         e.preventDefault();
         e.stopPropagation();
         return;
       }
       if (e.type === "touchstart") {
-        trajTouchHandled = true;
-        if (trajTouchTimeout) clearTimeout(trajTouchTimeout);
-        trajTouchTimeout = setTimeout(() => {
-          trajTouchHandled = false;
+        toolbarTouchHandled = true;
+        if (toolbarTouchTimeout) clearTimeout(toolbarTouchTimeout);
+        toolbarTouchTimeout = setTimeout(() => {
+          toolbarTouchHandled = false;
         }, 500);
       }
-
       if (e.cancelable) e.preventDefault();
       e.stopPropagation();
-
-      if (!activeTarget) {
-        trajToggleBtn.classList.add("btn-error");
-
-        const existingTip = document.getElementById("error-toast");
-        if (existingTip) existingTip.remove();
-
-        const tip = document.createElement("div");
-        tip.id = "error-toast";
-        tip.innerText = "SHOOT FIRST";
-
-        const rect = trajToggleBtn.getBoundingClientRect();
-
-        Object.assign(tip.style, {
-          position: "fixed",
-          top: rect.top + rect.height / 2 + "px",
-          right: window.innerWidth - rect.left + 15 + "px",
-          transform: "translateY(-50%)",
-
-          backgroundColor: "#ff4444",
-          color: "white",
-          fontFamily: "'GothamSS', sans-serif",
-          fontWeight: "900",
-          fontSize: "13px",
-          padding: "8px 12px",
-          borderRadius: "4px",
-          zIndex: "10000",
-          pointerEvents: "none",
-          opacity: "0",
-          transition: "opacity 0.2s ease",
-          whiteSpace: "nowrap",
-          boxShadow: "0 2px 10px rgba(0,0,0,0.3)",
-        });
-
-        const arrow = document.createElement("div");
-        Object.assign(arrow.style, {
-          position: "absolute",
-          right: "-6px",
-          top: "50%",
-          transform: "translateY(-50%)",
-          borderTop: "6px solid transparent",
-          borderBottom: "6px solid transparent",
-          borderLeft: "6px solid #ff4444",
-        });
-        tip.appendChild(arrow);
-        document.body.appendChild(tip);
-
-        requestAnimationFrame(() => {
-          tip.style.opacity = "1";
-        });
-
-        if (navigator.vibrate) {
-          if (
-            !navigator.userActivation ||
-            navigator.userActivation.hasBeenActive
-          ) {
-            navigator.vibrate([50, 50, 50]);
-          }
-        }
-
-        if (window.trajErrorTimeout) clearTimeout(window.trajErrorTimeout);
-
-        window.trajErrorTimeout = setTimeout(() => {
-          trajToggleBtn.classList.remove("btn-error");
-          if (tip) {
-            tip.style.opacity = "0";
-            setTimeout(() => tip.remove(), 200);
-          }
-        }, 1200);
-
-        return;
-      }
-
-      trajSliderEnabled = !trajSliderEnabled;
-      trajToggleBtn.classList.toggle("active", trajSliderEnabled);
-      trajContainer.classList.toggle("hidden", !trajSliderEnabled);
-
-      if (trajSliderEnabled) {
-        const gunPos = getActiveGunCoords();
-        if (gunPos) {
-          const dx = activeTarget.gameX - gunPos.x;
-          const dy = activeTarget.gameY - gunPos.y;
-          originalAngle = Math.atan2(dy, dx);
-
-          const trajInput = document.getElementById("trajectoryRange");
-          if (trajInput) trajInput.value = activeTarget.distance;
-        }
-      }
-      trajToggleBtn.blur();
-      saveState();
+      haptic(12);
+      setToolbarCollapsed(!toolbarCollapsed);
+      toolbarToggleBtn.blur();
     };
-
-    trajToggleBtn.addEventListener("click", handleTrajToggle);
-    trajToggleBtn.addEventListener("touchstart", handleTrajToggle, {
+    toolbarToggleBtn.addEventListener("click", handleToolbarToggle);
+    toolbarToggleBtn.addEventListener("touchstart", handleToolbarToggle, {
       passive: false,
     });
-
-    trajInput.addEventListener("input", () => {
-      /* ... math ... */
-    });
   }
-
-  function adjustTrajDistance(delta) {
-    if (!activeTarget || !trajSliderEnabled) return;
-    const trajInput = document.getElementById("trajectoryRange");
-    let newDist = parseInt(trajInput.value) + delta;
-    newDist = Math.max(100, Math.min(1600, newDist));
-    trajInput.value = newDist;
-    updateTrajectoryFromDistance(newDist);
-  }
-
-  function updateTrajectoryFromDistance(newDistMeters) {
-    const gunPos = getActiveGunCoords();
-    if (!gunPos) return;
-
-    const newDistUnits = newDistMeters * GAME_UNITS_PER_METER;
-
-    let newX = gunPos.x + newDistUnits * Math.cos(originalAngle);
-    let newY = gunPos.y + newDistUnits * Math.sin(originalAngle);
-
-    newX = Math.max(GAME_LEFT, Math.min(GAME_RIGHT, newX));
-    newY = Math.max(GAME_BOTTOM, Math.min(GAME_TOP, newY));
-
-    const factionLabel = cached.factionLabel.innerText;
-    const mils = getMilFromTable(newDistMeters, factionLabel);
-
-    activeTarget = {
-      gameX: newX,
-      gameY: newY,
-      distance: newDistMeters,
-      mil: mils,
-    };
-
-    const milDisplay = cached.trajCurrentMil;
-    const meterDisplay = cached.trajCurrentMeter;
-
-    if (milDisplay)
-      milDisplay.innerText =
-        activeTarget.mil !== null ? activeTarget.mil : "OUT";
-    if (meterDisplay) meterDisplay.innerText = activeTarget.distance + "m";
-
-    if (!trajUpdatePending) {
-      trajUpdatePending = true;
-      requestAnimationFrame(() => {
-        toggleTransitions(false);
-
-        renderMarkers();
-        renderTargeting();
-        render();
-
-        trajUpdatePending = false;
-
-        if (window.trajRestoreTimeout) clearTimeout(window.trajRestoreTimeout);
-
-      });
-    }
-  }
-
-  document.querySelectorAll(".traj-step-btn").forEach((btn) => {
-    const newBtn = btn.cloneNode(true);
-    btn.parentNode.replaceChild(newBtn, btn);
-
-    let stepTouchHandled = false;
-    let stepTouchTimeout = null;
-
-    const handleStep = (e) => {
-      if (e.type === "click" && stepTouchHandled) {
-        return;
-      }
-
-      if (e.cancelable) e.preventDefault();
-      e.stopPropagation();
-
-      if (e.type === "touchstart") {
-        stepTouchHandled = true;
-
-        if (stepTouchTimeout) clearTimeout(stepTouchTimeout);
-
-        stepTouchTimeout = setTimeout(() => {
-          stepTouchHandled = false;
-        }, 500);
-      }
-
-      newBtn.classList.add("pressed");
-      setTimeout(() => newBtn.classList.remove("pressed"), 100);
-
-      const step = parseInt(newBtn.getAttribute("data-step"));
-      adjustTrajDistance(step);
-
-      if (navigator.vibrate) navigator.vibrate(10);
-    };
-
-    newBtn.addEventListener("touchstart", handleStep, { passive: false });
-    newBtn.addEventListener("click", handleStep);
-  });
-
-  const rangeInput = document.getElementById("trajectoryRange");
-  const newRange = rangeInput.cloneNode(true);
-  rangeInput.parentNode.replaceChild(newRange, rangeInput);
-
-  newRange.addEventListener("touchstart", stopMapInteraction, {
-    passive: true,
-  });
-  newRange.addEventListener("touchmove", stopMapInteraction, { passive: true });
-  newRange.addEventListener("touchend", stopMapInteraction, { passive: true });
-  newRange.addEventListener("mousedown", stopMapInteraction);
-
-  newRange.addEventListener("input", (e) => {
-    updateTrajectoryFromDistance(parseInt(e.target.value));
-  });
 
   const spFilterBtn = document.getElementById("spFilterBtn");
   if (spFilterBtn) {
@@ -3932,11 +4310,14 @@ function saveState() {
     activeGunIndex: activeGunIndex,
     activeCustomGunId: activeCustomGunId,
     manualCalcFaction: manualCalcFaction,
+    manualCalcOpen: document.body.classList.contains("calc-focus-mode"),
+    calcInputVal: calcInputVal,
     panelHidden: controlsDrawer
       ? controlsDrawer.classList.contains("closed")
       : false,
     rulerEnabled: rulerEnabled,
     hudEnabled: hudEnabled,
+    toolbarCollapsed: toolbarCollapsed,
     customArtillery: customArtillery,
     nextCustomGunId: nextCustomGunId,
     calcHistory: calcHistory,
@@ -4015,9 +4396,13 @@ function loadState() {
     nextCustomGunId = loaded.nextCustomGunId || 1;
 
     manualCalcFaction = loaded.manualCalcFaction || "us";
+    calcInputVal =
+      typeof loaded.calcInputVal === "string" ? loaded.calcInputVal : "0";
+    restoreManualCalcOpenOnLoad = loaded.manualCalcOpen === true;
     rulerEnabled =
       loaded.rulerEnabled !== undefined ? loaded.rulerEnabled : false;
     hudEnabled = loaded.hudEnabled !== undefined ? loaded.hudEnabled : false;
+    toolbarCollapsed = loaded.toolbarCollapsed === true;
 
     calcHistory = loaded.calcHistory || [];
     historyCollapsed = loaded.historyCollapsed || false;
@@ -4114,12 +4499,10 @@ mapContainer.addEventListener("click", (e) => {
     }
 
     const rect = mapContainer.getBoundingClientRect();
+    const pan = getRenderedPan();
 
-    const currentVisualX = Math.round(state.pointX);
-    const currentVisualY = Math.round(state.pointY);
-
-    const clickX = e.clientX - rect.left - currentVisualX;
-    const clickY = e.clientY - rect.top - currentVisualY;
+    const clickX = e.clientX - rect.left - pan.x;
+    const clickY = e.clientY - rect.top - pan.y;
 
     const effectiveZoom = state.scale * state.fitScale;
     const rawImgX = clickX / effectiveZoom;
@@ -4145,12 +4528,10 @@ mapContainer.addEventListener("click", (e) => {
 
   if (moveMode && movingGunId) {
     const rect = mapContainer.getBoundingClientRect();
+    const pan = getRenderedPan();
 
-    const currentVisualX = Math.round(state.pointX);
-    const currentVisualY = Math.round(state.pointY);
-
-    const clickX = e.clientX - rect.left - currentVisualX;
-    const clickY = e.clientY - rect.top - currentVisualY;
+    const clickX = e.clientX - rect.left - pan.x;
+    const clickY = e.clientY - rect.top - pan.y;
 
     const effectiveZoom = state.scale * state.fitScale;
     const rawImgX = clickX / effectiveZoom;
@@ -4199,19 +4580,18 @@ mapContainer.addEventListener("click", (e) => {
   // ============================================================
   const crosshair = document.getElementById("mobileCrosshair");
   if (crosshair && crosshair.offsetParent !== null) {
+    if (IS_MOBILE && hudEnabled) {
+      fireAtCenter();
+    }
     return;
   }
 
   const rect = mapContainer.getBoundingClientRect();
 
-  const isHighDPI = window.devicePixelRatio > 1;
-  const useFloats = isHighDPI || (isFirefox && state.scale > 1.05);
+  const pan = getRenderedPan();
 
-  const currentVisualX = useFloats ? state.pointX : Math.round(state.pointX);
-  const currentVisualY = useFloats ? state.pointY : Math.round(state.pointY);
-
-  const clickX = e.clientX - rect.left - currentVisualX;
-  const clickY = e.clientY - rect.top - currentVisualY;
+  const clickX = e.clientX - rect.left - pan.x;
+  const clickY = e.clientY - rect.top - pan.y;
 
   const effectiveZoom = state.scale * state.fitScale;
   const rawImgX = clickX / effectiveZoom;
@@ -4247,11 +4627,12 @@ mapContainer.addEventListener("click", (e) => {
 
   const distanceUnits = Math.sqrt(dx * dx + dy * dy);
   const rawDistanceMeters = distanceUnits / GAME_UNITS_PER_METER;
-  const correctedDistance = Math.floor(rawDistanceMeters);
+  const correctedDistance = Math.round(rawDistanceMeters);
 
   const factionLabel = document.getElementById("factionLabel").innerText;
   const mil = getMilFromTable(correctedDistance, factionLabel);
 
+  resetImpactCalloutOrbit();
   activeTarget = {
     gameX: targetPos.x,
     gameY: targetPos.y,
@@ -4260,23 +4641,6 @@ mapContainer.addEventListener("click", (e) => {
   };
 
   toggleTransitions(false);
-
-  if (trajSliderEnabled) {
-    const dx = activeTarget.gameX - gunPos.x;
-    const dy = activeTarget.gameY - gunPos.y;
-    originalAngle = Math.atan2(dy, dx);
-
-    const trajInput = document.getElementById("trajectoryRange");
-    if (trajInput) trajInput.value = activeTarget.distance;
-
-    const milDisplay = document.getElementById("trajCurrentMil");
-    const meterDisplay = document.getElementById("trajCurrentMeter");
-
-    if (milDisplay)
-      milDisplay.innerText =
-        activeTarget.mil !== null ? activeTarget.mil : "OUT";
-    if (meterDisplay) meterDisplay.innerText = activeTarget.distance + "m";
-  }
 
   renderMarkers();
   renderTargeting();
@@ -4290,6 +4654,13 @@ mapContainer.addEventListener(
   "wheel",
   (e) => {
     e.preventDefault();
+
+    if ((e.shiftKey || e.ctrlKey) && activeTarget) {
+      const stepSize = e.shiftKey ? 25 : 10;
+      const direction = e.deltaY < 0 ? 1 : -1;
+      stepTargetDistance(direction * stepSize, true);
+      return;
+    }
 
     mapStage.classList.remove("zoom-transition");
     document.getElementById("labelLayer")?.classList.remove("zoom-transition");
@@ -4327,6 +4698,10 @@ mapContainer.addEventListener("mousedown", (e) => {
 
   toggleTransitions(false);
 
+  if (e.altKey && tryStartRulerDrag(e.clientX, e.clientY, "mouse")) {
+    return;
+  }
+
   state.panning = true;
   isDragging = false;
 
@@ -4339,7 +4714,24 @@ mapContainer.addEventListener("mousedown", (e) => {
 });
 
 window.addEventListener("mousemove", (e) => {
-  if (!state.panning) return;
+  if (rulerDrag) {
+    e.preventDefault();
+    updateRulerDrag(e.clientX, e.clientY);
+    return;
+  }
+  if (!state.panning) {
+    updateMapCursor();
+    const nearImpact =
+      e.altKey &&
+      activeTarget &&
+      getImpactHitDistance(e.clientX, e.clientY) <= 18;
+    if (nearImpact) {
+      mapContainer.style.cursor = "grab";
+    } else if (mapContainer.style.cursor === "grab") {
+      mapContainer.style.cursor = "";
+    }
+    return;
+  }
   e.preventDefault();
 
   const moveDist = Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY);
@@ -4354,7 +4746,12 @@ window.addEventListener("mousemove", (e) => {
   }
 });
 
-window.addEventListener("mouseup", () => {
+window.addEventListener("mouseup", (e) => {
+  if (rulerDrag) {
+    updateRulerDrag(e.clientX, e.clientY);
+    endRulerDrag();
+    return;
+  }
   state.panning = false;
   mapContainer.style.cursor = "";
 });
@@ -4362,6 +4759,7 @@ window.addEventListener("mouseup", () => {
 
 let initialPinchDistance = null;
 let lastZoomScale = 1;
+let panHapticFired = false;
 
 mapContainer.addEventListener(
   "touchstart",
@@ -4369,18 +4767,32 @@ mapContainer.addEventListener(
     toggleTransitions(false);
 
     if (e.touches.length === 1) {
+      const touch = e.touches[0];
+      panHapticFired = false;
+
+      if (
+        tryStartRulerDrag(
+          touch.clientX,
+          touch.clientY,
+          "touch",
+        )
+      ) {
+        return;
+      }
       state.panning = true;
       isDragging = false;
 
-      dragStartX = e.touches[0].clientX;
-      dragStartY = e.touches[0].clientY;
+      dragStartX = touch.clientX;
+      dragStartY = touch.clientY;
 
-      state.startX = e.touches[0].clientX - state.pointX;
-      state.startY = e.touches[0].clientY - state.pointY;
+      state.startX = touch.clientX - state.pointX;
+      state.startY = touch.clientY - state.pointY;
     } else if (e.touches.length === 2) {
+      if (rulerDrag) endRulerDrag();
       state.panning = false;
       initialPinchDistance = getPinchDistance(e);
       lastZoomScale = state.scale;
+      haptic(12);
     }
   },
   { passive: false },
@@ -4391,6 +4803,11 @@ mapContainer.addEventListener(
   (e) => {
     if (e.cancelable) e.preventDefault();
 
+    if (rulerDrag && e.touches.length === 1) {
+      updateRulerDrag(e.touches[0].clientX, e.touches[0].clientY);
+      return;
+    }
+
     if (e.touches.length === 1 && state.panning) {
       const moveDist = Math.hypot(
         e.touches[0].clientX - dragStartX,
@@ -4399,6 +4816,10 @@ mapContainer.addEventListener(
 
       if (!isDragging && moveDist > DRAG_THRESHOLD) {
         isDragging = true;
+        if (!panHapticFired) {
+          panHapticFired = true;
+          haptic(10);
+        }
       }
 
       if (isDragging) {
@@ -4431,6 +4852,7 @@ mapContainer.addEventListener(
 );
 
 mapContainer.addEventListener("touchend", (e) => {
+  if (rulerDrag) endRulerDrag();
   if (e.touches.length < 2) {
     initialPinchDistance = null;
   }
@@ -4458,23 +4880,43 @@ function handleMove(clientX, clientY) {
 document.addEventListener("touchstart", function () {}, true);
 
 document.addEventListener("keydown", (e) => {
+  if (document.body.classList.contains("calc-focus-mode")) return;
   if (e.key === "Escape") {
+    const helpModal = document.getElementById("helpModal");
+    if (helpModal && helpModal.classList.contains("active")) {
+      helpModal.classList.remove("active");
+      return;
+    }
     if (activeTarget) {
       toggleTransitions(false);
-
       activeTarget = null;
-
-      trajSliderEnabled = false;
-      const trajToggleBtn = document.getElementById("trajToggleBtn");
-      const trajContainer = document.getElementById("trajSliderContainer");
-      if (trajToggleBtn) trajToggleBtn.classList.remove("active");
-      if (trajContainer) trajContainer.classList.add("hidden");
-
+      targetPanelHidden = false;
       renderMarkers();
       renderTargeting();
       render();
-
     }
+    return;
+  }
+
+  const targetTag = (e.target?.tagName || "").toLowerCase();
+  if (
+    targetTag === "input" ||
+    targetTag === "textarea" ||
+    targetTag === "select" ||
+    e.target?.isContentEditable
+  ) {
+    return;
+  }
+  if (!activeTarget) return;
+  if (
+    !e.ctrlKey &&
+    !e.metaKey &&
+    !e.altKey &&
+    (e.key === "h" || e.key === "H")
+  ) {
+    e.preventDefault();
+    setTargetPanelHidden(!targetPanelHidden);
+    return;
   }
 });
 
@@ -4595,6 +5037,10 @@ document.addEventListener("DOMContentLoaded", function () {
       controlsDrawer.classList.add("closed");
       document.body.classList.add("guides-dismissed");
     }
+    document.body.classList.toggle(
+      "drawer-closed",
+      controlsDrawer.classList.contains("closed"),
+    );
   }
 
   if (toggleBtn && controlsDrawer) {
@@ -4606,7 +5052,12 @@ document.addEventListener("DOMContentLoaded", function () {
 
   if (toggleBtn && drawer) {
     toggleBtn.addEventListener("click", () => {
+      haptic(8);
       drawer.classList.toggle("closed");
+      document.body.classList.toggle(
+        "drawer-closed",
+        drawer.classList.contains("closed"),
+      );
 
       if (drawer.classList.contains("closed")) {
         document.body.classList.add("guides-dismissed");
@@ -4777,7 +5228,7 @@ document.addEventListener("DOMContentLoaded", function () {
   if (btnOpenManualCalc && calcModal) {
     btnOpenManualCalc.addEventListener("click", (e) => {
       e.stopPropagation();
-      calcModal.classList.add("active");
+      openManualCalculator();
 
       btnOpenManualCalc.blur();
     });
@@ -4788,19 +5239,11 @@ document.addEventListener("DOMContentLoaded", function () {
     const handleCloseCalc = (e) => {
       e.preventDefault();
       e.stopPropagation();
-      calcModal.classList.remove("active");
+      closeManualCalculator();
     };
     closeCalcBtn.addEventListener("click", handleCloseCalc);
     closeCalcBtn.addEventListener("touchstart", handleCloseCalc, {
       passive: false,
-    });
-  }
-
-  if (calcModal) {
-    calcModal.addEventListener("click", (e) => {
-      if (e.target === calcModal) {
-        calcModal.classList.remove("active");
-      }
     });
   }
 });
@@ -4810,15 +5253,43 @@ document.addEventListener("DOMContentLoaded", function () {
 // ==========================================
 
 
-function openManualCalculator() {
+function setToolbarCollapsed(collapsed, persist = true) {
+  toolbarCollapsed = !!collapsed;
+  const container = document.querySelector(".zoom-slider-container");
+  if (container) {
+    container.classList.toggle("toolbar-collapsed", toolbarCollapsed);
+  }
+  const btn = document.getElementById("toolbarToggleBtn");
+  if (btn) {
+    const label = toolbarCollapsed ? "Show map toolbar" : "Hide map toolbar";
+    btn.setAttribute("aria-label", label);
+    btn.setAttribute("data-tooltip", toolbarCollapsed ? "SHOW TOOLS" : "HIDE TOOLS");
+    btn.setAttribute(
+      "aria-expanded",
+      toolbarCollapsed ? "false" : "true",
+    );
+  }
+  if (persist) saveState();
+}
+
+function openManualCalculator(options = {}) {
+  const preserveInput = options && options.preserveInput === true;
+  document.body.classList.add("calc-focus-mode");
   document.getElementById("calcModal").classList.add("active");
 
   updateCalcFactionDisplay();
-  clearInput();
+  if (preserveInput) {
+    updateCalcScreen();
+  } else {
+    clearInput();
+  }
+  saveState();
 }
 
 function closeManualCalculator() {
   document.getElementById("calcModal").classList.remove("active");
+  document.body.classList.remove("calc-focus-mode");
+  saveState();
 }
 
 const closeCalcBtn = document.getElementById("closeCalcBtn");
@@ -5107,6 +5578,7 @@ function updateCalcScreen() {
   const display = document.getElementById("calcInput");
   if (display) display.value = calcInputVal;
   calculateManual();
+  saveState();
 }
 
 const calcInputEl = document.getElementById("calcInput");
@@ -5117,6 +5589,7 @@ if (calcInputEl) {
     calcInputVal = val === "" ? "0" : val;
     e.target.value = val;
     calculateManual();
+    saveState();
   });
 
   calcInputEl.addEventListener("focus", (e) => {
@@ -5135,32 +5608,43 @@ if (calcInputEl) {
       }
       calcInputEl.value = calcInputVal;
       calculateManual();
-    } else if (e.key === "Enter") {
-      const dist = parseInt(calcInputVal);
-      const mils = getMilFromTable(dist, manualCalcFaction);
-      if (historyEnabled && mils !== null && !isNaN(dist)) {
-        calcHistory.unshift({
-          distance: dist,
-          mil: mils,
-          faction: manualCalcFaction,
-          timestamp: new Date().toLocaleTimeString(),
-        });
-
-        if (calcHistory.length > 10) {
-          calcHistory.pop();
-        }
-
-        renderCalcHistory();
-        saveState();
-      }
-      calcInputVal = "";
-      calcInputEl.value = "";
-      calculateManual();
-    } else if (e.key === "Escape") {
-      closeManualCalculator();
+      saveState();
     }
   });
 }
+
+document.addEventListener("keydown", (e) => {
+  const modal = document.getElementById("calcModal");
+  if (!modal || !modal.classList.contains("active")) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+  const inputFocused = document.activeElement === calcInputEl;
+
+  if (/^[0-9]$/.test(e.key)) {
+    if (inputFocused) return;
+    e.preventDefault();
+    window.inputDigit(e.key);
+    return;
+  }
+
+  if (e.key === "c" || e.key === "C") {
+    e.preventDefault();
+    window.saveCalculation();
+    return;
+  }
+
+  if (e.key === "Enter") {
+    e.preventDefault();
+    window.saveCalculation();
+    return;
+  }
+
+  if (e.key === "Backspace") {
+    if (inputFocused) return;
+    e.preventDefault();
+    window.backspaceInput();
+  }
+});
 
 function calculateManual() {
   const dist = parseInt(calcInputVal);
@@ -5301,8 +5785,9 @@ document.addEventListener("mousemove", (e) => {
         return;
       }
 
-      const clickX = e.clientX - rect.left - state.pointX;
-      const clickY = e.clientY - rect.top - state.pointY;
+      const pan = getRenderedPan();
+      const clickX = e.clientX - rect.left - pan.x;
+      const clickY = e.clientY - rect.top - pan.y;
       const effectiveZoom = state.scale * state.fitScale;
 
       const rawImgX = clickX / effectiveZoom;
@@ -5319,7 +5804,7 @@ document.addEventListener("mousemove", (e) => {
         if (gunPos) {
           const dx = targetPos.x - gunPos.x;
           const dy = targetPos.y - gunPos.y;
-          const dist = Math.floor(
+          const dist = Math.round(
             Math.sqrt(dx * dx + dy * dy) / GAME_UNITS_PER_METER,
           );
 
@@ -5328,18 +5813,30 @@ document.addEventListener("mousemove", (e) => {
 
           const hudDist = cached.getElem("hudDist");
           const hudMil = cached.getElem("hudMil");
+          const hudBearing = cached.getElem("hudBearing");
 
           if (hudDist) hudDist.innerText = dist + "m";
           if (hudMil) hudMil.innerText = mil !== null ? mil : "---";
+          if (hudBearing) {
+            hudBearing.innerText = getBearingText(
+              gunPos.x,
+              gunPos.y,
+              targetPos.x,
+              targetPos.y,
+            );
+          }
         } else {
           const hudDist = cached.getElem("hudDist");
           const hudMil = cached.getElem("hudMil");
+          const hudBearing = cached.getElem("hudBearing");
           if (hudDist) hudDist.innerText = "---";
           if (hudMil) hudMil.innerText = "---";
+          if (hudBearing) hudBearing.innerText = "---";
         }
 
         const hudGrid = cached.getElem("hudGrid");
         if (hudGrid) hudGrid.innerText = getGridRef(targetPos.x, targetPos.y);
+        updateHudSubgrid(targetPos.x, targetPos.y);
       }
 
       isHudUpdating = false;
@@ -5372,8 +5869,9 @@ function updateMobileHud() {
   const centerX = rect.width / 2;
   const centerY = rect.height / 2;
   const effectiveZoom = state.scale * state.fitScale;
-  const rawImgX = (centerX - state.pointX) / effectiveZoom;
-  const rawImgY = (centerY - state.pointY) / effectiveZoom;
+  const pan = getRenderedPan();
+  const rawImgX = (centerX - pan.x) / effectiveZoom;
+  const rawImgY = (centerY - pan.y) / effectiveZoom;
 
   const w = mapImage.naturalWidth;
   const h = mapImage.naturalHeight;
@@ -5401,14 +5899,14 @@ function updateMobileHud() {
   if (gunPos) {
     const dx = targetPos.x - gunPos.x;
     const dy = targetPos.y - gunPos.y;
-    const dist = Math.floor(
+    const dist = Math.round(
       Math.sqrt(dx * dx + dy * dy) / GAME_UNITS_PER_METER,
     );
 
     const factionLabel = cached.factionLabel.innerText;
+    const mil = getMilFromTable(dist, factionLabel);
 
-    if (dist !== _lastMobDist || _lastMobMil === null) {
-      const mil = getMilFromTable(dist, factionLabel);
+    if (dist !== _lastMobDist || mil !== _lastMobMil) {
       _lastMobMil = mil;
 
       const hudMil = cached.getElem("hudMil");
@@ -5433,12 +5931,22 @@ function updateMobileHud() {
     _lastMobMil = null;
   }
 
+  const bearing = gunPos
+    ? getBearingText(gunPos.x, gunPos.y, targetPos.x, targetPos.y)
+    : "---";
+  if (bearing !== _lastMobBearing) {
+    const hudBearing = cached.getElem("hudBearing");
+    if (hudBearing) hudBearing.innerText = bearing;
+    _lastMobBearing = bearing;
+  }
+
   const gridRef = getGridRef(targetPos.x, targetPos.y);
   if (gridRef !== _lastMobGrid) {
     const hudGrid = cached.getElem("hudGrid");
     if (hudGrid) hudGrid.innerText = gridRef;
     _lastMobGrid = gridRef;
   }
+  updateHudSubgrid(targetPos.x, targetPos.y);
 }
 
 function fireAtCenter() {
@@ -5446,13 +5954,15 @@ function fireAtCenter() {
   const w = mapImage.naturalWidth;
   const h = mapImage.naturalHeight;
 
-  const visualCenterX = mapContainer.clientWidth / 2;
-  const visualCenterY = mapContainer.clientHeight / 2;
+  const rect = mapContainer.getBoundingClientRect();
+  const visualCenterX = rect.width / 2;
+  const visualCenterY = rect.height / 2;
 
   const effectiveZoom = state.scale * state.fitScale;
+  const pan = getRenderedPan();
 
-  const rawImgX = (visualCenterX - state.pointX) / effectiveZoom;
-  const rawImgY = (visualCenterY - state.pointY) / effectiveZoom;
+  const rawImgX = (visualCenterX - pan.x) / effectiveZoom;
+  const rawImgY = (visualCenterY - pan.y) / effectiveZoom;
 
   const targetPos = imagePixelsToGame(rawImgX, rawImgY, w, h);
 
@@ -5464,11 +5974,12 @@ function fireAtCenter() {
 
   const distanceUnits = Math.sqrt(dx * dx + dy * dy);
   const rawDistanceMeters = distanceUnits / GAME_UNITS_PER_METER;
-  const correctedDistance = Math.floor(rawDistanceMeters);
+  const correctedDistance = Math.round(rawDistanceMeters);
 
   const factionLabel = document.getElementById("factionLabel").innerText;
   const mil = getMilFromTable(correctedDistance, factionLabel);
 
+  resetImpactCalloutOrbit();
   activeTarget = {
     gameX: targetPos.x,
     gameY: targetPos.y,
@@ -5476,19 +5987,8 @@ function fireAtCenter() {
     mil: mil,
   };
 
-  if (trajSliderEnabled) {
-    originalAngle = Math.atan2(dy, dx);
-    const trajInput = document.getElementById("trajectoryRange");
-    if (trajInput) trajInput.value = activeTarget.distance;
-    const milDisplay = document.getElementById("trajCurrentMil");
-    const meterDisplay = document.getElementById("trajCurrentMeter");
-    if (milDisplay)
-      milDisplay.innerText =
-        activeTarget.mil !== null ? activeTarget.mil : "OUT";
-    if (meterDisplay) meterDisplay.innerText = activeTarget.distance + "m";
-  }
-
   triggerFirePulse(rawImgX, rawImgY);
+  haptic(35);
 
   renderMarkers();
   renderTargeting();
@@ -5500,12 +6000,14 @@ function placeAtCenter() {
   const w = mapImage.naturalWidth;
   const h = mapImage.naturalHeight;
 
-  const visualCenterX = mapContainer.clientWidth / 2;
-  const visualCenterY = mapContainer.clientHeight / 2;
+  const rect = mapContainer.getBoundingClientRect();
+  const visualCenterX = rect.width / 2;
+  const visualCenterY = rect.height / 2;
   const effectiveZoom = state.scale * state.fitScale;
+  const pan = getRenderedPan();
 
-  const rawImgX = (visualCenterX - state.pointX) / effectiveZoom;
-  const rawImgY = (visualCenterY - state.pointY) / effectiveZoom;
+  const rawImgX = (visualCenterX - pan.x) / effectiveZoom;
+  const rawImgY = (visualCenterY - pan.y) / effectiveZoom;
 
   const targetPos = imagePixelsToGame(rawImgX, rawImgY, w, h);
 
@@ -5535,6 +6037,11 @@ updateFactionUI(MAP_DATABASE[activeMapKey]);
 updateGunUI(MAP_DATABASE[activeMapKey]);
 initArtyControls();
 syncToggleUI();
+setToolbarCollapsed(toolbarCollapsed, false);
+
+if (restoreManualCalcOpenOnLoad) {
+  openManualCalculator({ preserveInput: true });
+}
 
 let hasSavedState = false;
 try {
