@@ -1951,16 +1951,15 @@ select.btn-map-select option {
     flex-direction: column;
     align-items: center;
     text-align: center;
-    gap: 2px;
-    padding: 4px 9px 3px;
+    padding: 0;
     font-family: "GothamSS", sans-serif;
     font-size: 14px;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     color: #ffc107;
     line-height: 1;
-    background-color: rgba(14, 15, 18, 0.94);
-    border-radius: 4px;
+    background: none;
+    border-radius: 0;
     box-shadow: none;
     filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.55));
     white-space: nowrap;
@@ -1976,9 +1975,22 @@ select.btn-map-select option {
         );
 }
 
+.impact-mil-box {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 4px 9px 3px;
+    background-color: rgba(14, 15, 18, 0.94);
+    border-radius: 4px;
+}
+
 .impact-mil-callout::before {
     content: "";
     position: absolute;
+    z-index: 0;
     left: 50%;
     top: 50%;
     width: 9px;
@@ -1989,6 +2001,12 @@ select.btn-map-select option {
         translate(var(--arrow-x, 0px), var(--arrow-y, 0px))
         rotate(var(--arrow-rot, 0deg));
     pointer-events: none;
+}
+
+@media (max-width: 768px) {
+    .impact-mil-callout::before {
+        z-index: 2;
+    }
 }
 
 .impact-mil-callout.is-out,

@@ -1937,13 +1937,14 @@ function getImpactCalloutGeometry(callout) {
   const targetY = rect.top + pan.y + end.y * drawScale;
   const radiusScreen = dangerZoneRadiusPx * drawScale;
 
-  if (!callout._boxW || !callout._boxH) {
-    callout._boxW = callout.offsetWidth;
-    callout._boxH = callout.offsetHeight;
-  }
-  if (!callout._boxW || !callout._boxH) return null;
   const visualScale =
     1 + 0.28 * (1 - 1 / Math.max(1, state.scale || 1));
+  if (!callout._boxW || !callout._boxH) {
+    const computed = getComputedStyle(callout);
+    callout._boxW = parseFloat(computed.width) || callout.offsetWidth;
+    callout._boxH = parseFloat(computed.height) || callout.offsetHeight;
+  }
+  if (!callout._boxW || !callout._boxH) return null;
   const halfW = (callout._boxW * visualScale) / 2;
   const halfH = (callout._boxH * visualScale) / 2;
   const overlap = IS_MOBILE
@@ -1988,7 +1989,7 @@ function drawImpactCalloutAtAngle(angle) {
   const tx = Math.abs(ax) > 1e-6 ? layoutHalfW / Math.abs(ax) : Infinity;
   const ty = Math.abs(ay) > 1e-6 ? layoutHalfH / Math.abs(ay) : Infinity;
   const edgeDist = Math.min(tx, ty);
-  const arrowOffset = edgeDist + 1.5;
+  const arrowOffset = edgeDist + (IS_MOBILE ? 1.5 : 2.5);
   callout.style.setProperty("--arrow-x", `${ax * arrowOffset}px`);
   callout.style.setProperty("--arrow-y", `${ay * arrowOffset}px`);
   const arrowRot = (Math.atan2(ay, ax) * 180) / Math.PI + 90;
@@ -2446,9 +2447,11 @@ function renderTargeting() {
   const milCalloutValue = currentMil ? String(currentMil) : "OUT";
   const targetDistanceMeters = Math.round(totalDistanceMeters);
   milCallout.innerHTML =
+    `<div class="impact-mil-box">` +
     `<span class="impact-mil-bearing">${targetBearingText}</span>` +
     `<span class="impact-mil-value">${milCalloutValue}</span>` +
-    `<span class="impact-mil-distance">${targetDistanceMeters}m</span>`;
+    `<span class="impact-mil-distance">${targetDistanceMeters}m</span>` +
+    `</div>`;
   layer.appendChild(milCallout);
   positionImpactCallout();
 
