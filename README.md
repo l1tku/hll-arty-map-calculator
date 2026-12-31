@@ -1,5 +1,5 @@
 # HLL Artillery Map Calculator
-**v1.5.0 — Updated for Hell Let Loose Update 22**
+**v1.5.0 - Updated for Hell Let Loose Update 22**
 
 Hell Let Loose artillery calculator on true-scale tactical maps. Pick your faction and gun, click a target to get the elevation MIL, distance, bearing and impact time, or open the manual calculator from the map selector or the toolbar.
 
