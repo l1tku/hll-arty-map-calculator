@@ -1983,7 +1983,7 @@ select.btn-map-select option {
     align-items: center;
     gap: 2px;
     padding: 4px 9px 3px;
-    background-color: rgba(14, 15, 18, 0.94);
+    background-color: rgba(14, 15, 18, 0.75);
     border-radius: 4px;
 }
 
@@ -2004,6 +2004,17 @@ select.btn-map-select option {
 }
 
 @media (max-width: 768px) {
+    .impact-mil-callout {
+        transform: translate(-50%, -50%)
+            scale(
+                calc(
+                    var(--ruler-inv-scale, 1) *
+                        var(--ruler-visual-scale, 1) *
+                        0.8
+                )
+            );
+    }
+
     .impact-mil-callout::before {
         z-index: 2;
     }
@@ -5824,7 +5835,7 @@ body.calc-focus-mode #calcModal .modal-content.calc-content {
     }
 
     .controls-content {
-        padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+        padding-bottom: 10px !important;
     }
 }
 
@@ -5879,4 +5890,183 @@ body.calc-focus-mode #calcModal .modal-content.calc-content {
 
 .zoom-slider-container.toolbar-collapsed #toolbarToggleBtn svg {
     transform: rotate(180deg);
+}
+
+/* ==========================================
+   MOBILE HELP MODAL
+   ========================================== */
+@media (max-width: 768px) {
+    #helpModal {
+        padding: 8px 0 0 !important;
+        overflow: hidden !important;
+        overscroll-behavior: contain;
+    }
+
+    #helpModal .help-content {
+        overscroll-behavior-y: contain;
+        touch-action: pan-y;
+    }
+
+    #helpModal .help-modal {
+        width: 94% !important;
+        height: auto !important;
+        max-height: calc(100vh - 40px) !important;
+        max-height: calc(100dvh - 40px) !important;
+        margin: 4px auto 8px auto !important;
+    }
+
+    #helpModal .help-content {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        padding: 18px 16px 22px;
+        font-size: 13px;
+    }
+
+    #helpModal .help-steps {
+        font-size: 13px;
+    }
+
+    #helpModal .help-section-title {
+        font-size: 12px;
+        margin-bottom: 10px;
+    }
+
+    #helpModal .help-block {
+        margin-bottom: 22px;
+    }
+
+    #helpModal .help-legend-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+    }
+
+    #helpModal .help-legend-left {
+        width: 100%;
+    }
+
+    #helpModal .help-legend-row .help-keybind-desc {
+        max-width: 100%;
+        font-size: 12px;
+        text-align: left;
+        line-height: 1.4;
+    }
+
+    #helpModal .help-zone-desc {
+        align-items: flex-start;
+        max-width: 100%;
+    }
+
+    #helpModal .help-zone-desc .help-source {
+        font-size: 10px;
+    }
+
+    #helpModal .help-keybind-header {
+        display: none;
+    }
+
+    #helpModal .help-keybind-list {
+        gap: 10px;
+    }
+
+    #helpModal .help-keybind-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+        font-size: 13px;
+        padding-bottom: 10px;
+    }
+
+    #helpModal .help-keybind-desc {
+        text-align: left;
+        font-size: 12px;
+        line-height: 1.4;
+    }
+}
+
+/* ==========================================
+   MOBILE MAP SELECTOR MODAL
+   ========================================== */
+@media (max-width: 768px) {
+    #mapModal {
+        padding: 6px 0 0 !important;
+        overflow: hidden !important;
+        overscroll-behavior: contain;
+    }
+
+    #mapModal .modal-content {
+        width: 94% !important;
+        height: calc(100vh - 40px) !important;
+        height: calc(100dvh - 40px) !important;
+        max-height: calc(100vh - 40px) !important;
+        max-height: calc(100dvh - 40px) !important;
+        margin: 4px auto 8px auto !important;
+        overflow-y: hidden !important;
+    }
+
+    #mapModal .map-grid {
+        overflow-y: auto;
+        overscroll-behavior-y: contain;
+        -webkit-overflow-scrolling: touch;
+    }
+}
+
+/* ==========================================
+   MOBILE CHANGELOG MODAL
+   ========================================== */
+@media (max-width: 768px) {
+    #changelogModal {
+        padding: 6px 0 0 !important;
+        overflow: hidden !important;
+        overscroll-behavior: contain;
+    }
+
+    #changelogModal .changelog-modal {
+        width: 94% !important;
+        height: auto !important;
+        max-height: calc(100vh - 40px) !important;
+        max-height: calc(100dvh - 40px) !important;
+        margin: 4px auto 8px auto !important;
+        overflow: hidden !important;
+    }
+
+    #changelogModal .changelog-content {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior-y: contain;
+        touch-action: pan-y;
+        -webkit-overflow-scrolling: touch;
+    }
+}
+
+/* ==========================================
+   MOBILE MAP HISTORY MODAL
+   ========================================== */
+@media (max-width: 768px) {
+    #mapHistoryModal {
+        padding: 6px 0 0 !important;
+        overflow: hidden !important;
+        overscroll-behavior: contain;
+    }
+
+    #mapHistoryModal .history-modal {
+        width: 94% !important;
+        height: auto !important;
+        max-height: calc(100vh - 40px) !important;
+        max-height: calc(100dvh - 40px) !important;
+        margin: 4px auto 8px auto !important;
+        overflow: hidden !important;
+    }
+
+    #mapHistoryModal .history-content {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior-y: contain;
+        touch-action: pan-y;
+        -webkit-overflow-scrolling: touch;
+    }
 }

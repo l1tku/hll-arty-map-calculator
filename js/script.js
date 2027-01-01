@@ -1937,8 +1937,10 @@ function getImpactCalloutGeometry(callout) {
   const targetY = rect.top + pan.y + end.y * drawScale;
   const radiusScreen = dangerZoneRadiusPx * drawScale;
 
+  const calloutSizeScale = IS_MOBILE ? 0.8 : 1;
   const visualScale =
-    1 + 0.28 * (1 - 1 / Math.max(1, state.scale || 1));
+    (1 + 0.28 * (1 - 1 / Math.max(1, state.scale || 1))) *
+    calloutSizeScale;
   if (!callout._boxW || !callout._boxH) {
     const computed = getComputedStyle(callout);
     callout._boxW = parseFloat(computed.width) || callout.offsetWidth;
